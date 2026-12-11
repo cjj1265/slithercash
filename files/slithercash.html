@@ -500,6 +500,84 @@
   .demo-panel.collapsed{ display:none; }
   html.frame .demo-badge{ top:auto; bottom:64px; } /* the top of a narrow frame is taken by the logo and the HUD */
   body.demo #solConnectBtn, body.demo #solNote, body.demo #solPanel, body.demo .online-pill{ display:none !important; }
+
+  /* ---------- Home screen card ---------- */
+  #startScreen .panel{
+    max-width:412px; padding:20px 20px 19px; border-radius:25px;
+    border:1px solid rgba(240,194,74,0.65);
+    background:linear-gradient(180deg, #11140d, #0b0f0c 45%, #0e110b);
+    box-shadow:0 0 26px rgba(240,194,74,0.28), 0 24px 60px rgba(0,0,0,0.55), inset 0 0 28px rgba(240,194,74,0.09);
+  }
+
+  .name-wrap{ position:relative; }
+  .name-wrap svg{ position:absolute; left:20px; top:50%; width:20px; height:20px; transform:translateY(-50%); pointer-events:none;
+    fill:none; stroke:var(--gray); stroke-width:1.8; stroke-linecap:round; }
+  #startScreen #nameInput{ display:block; margin:0; height:44px; padding:0 48px; border-radius:15px; border-color:rgba(255,255,255,0.1); }
+  #startScreen #nameInput:focus{ border-color:rgba(240,194,74,0.5); }
+  #startScreen #nameInput::placeholder{ color:var(--gray); }
+
+  #startScreen .wallet-card{
+    margin-top:18px; padding:16px 19px 4px; border-radius:16px; border:1px solid transparent;
+    background:linear-gradient(180deg, #121612, #0d110e) padding-box,
+      linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.07) 65%, rgba(255,255,255,0)) border-box;
+  }
+  #startScreen .wallet-label{ display:flex; align-items:center; gap:11px; font-size:10.5px; letter-spacing:2.4px; color:var(--gray); }
+  #startScreen .wallet-label::before{
+    content:""; width:22px; height:18px; flex-shrink:0;
+    background:
+      linear-gradient(var(--gold), var(--gold)) left bottom / 3px 100% no-repeat,
+      linear-gradient(var(--gold), var(--gold)) 6px 100% / 4px 45% no-repeat,
+      linear-gradient(var(--gold), var(--gold)) 12px 100% / 4px 65% no-repeat,
+      linear-gradient(var(--gold), var(--gold)) 18px 100% / 4px 90% no-repeat;
+  }
+  #startScreen #walletAmount{ font-size:24px; }
+  #startScreen .wallet-sub{ margin-top:5px; font-size:11.5px; color:var(--gray); }
+  #startScreen .wallet-history{ margin-top:13px; padding-top:10px; border-top-color:rgba(255,255,255,0.1); }
+  #startScreen .wallet-hist-row{ font-size:12.5px; line-height:19.5px; padding:0; color:var(--gray); }
+  #startScreen .wallet-hist-row .pos{ color:var(--gold-bright); }
+  #startScreen .wallet-empty{ font-size:11.5px; }
+
+  #startScreen .sol-connect-btn{
+    display:flex; align-items:center; justify-content:center; gap:7px; height:39px; margin-top:10px; padding:0;
+    border-radius:11px; font-style:normal; font-size:13px; color:#f4f2ff;
+    background:rgba(171,159,242,0.09); box-shadow:inset 0 0 12px rgba(171,159,242,0.12);
+  }
+  #startScreen .sol-connect-btn::before{
+    content:""; width:21px; height:18px;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 18'%3E%3Cpath fill='%23b5ecf7' d='M1 14c2-1 2-3 2-5C3 4 7 1 12 1s8 3 8 7c0 5-4 9-7 9-2 0-2-2-3-2s-2 2-5 2c-2 0-4-2-4-3z'/%3E%3Ccircle cx='12' cy='7' r='1.4' fill='%2315131f'/%3E%3Ccircle cx='16' cy='7' r='1.4' fill='%2315131f'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  #startScreen #solNote{ margin-top:6px; }
+
+  #startScreen .buyin-wrap{ margin-top:13px; }
+  #startScreen .buyin-label{ display:flex; align-items:center; gap:8px; margin-bottom:8px; color:var(--gray); letter-spacing:2.4px; }
+  #startScreen .buyin-label::before{ content:""; width:4px; height:17px; border-radius:2px; background:var(--gold); box-shadow:0 0 8px rgba(240,194,74,0.7); }
+  .buyin-row{ display:flex; align-items:center; gap:9px; }
+  #startScreen .buyin-field{ flex:1; min-width:0; height:42px; border-radius:13px; border-color:rgba(255,255,255,0.11); border-left:3px solid rgba(240,194,74,0.45); }
+  #startScreen #buyinInput{ padding:0 12px; }
+  .buyin-chips{ display:flex; gap:3px; }
+  .buyin-chips button{
+    width:37px; height:37px; padding:0; border:none; border-radius:50%; cursor:pointer;
+    background:rgba(255,255,255,0.055); color:var(--white-muted); font-weight:800; font-size:11.5px;
+    transition:background .15s ease, color .15s ease, transform .15s ease;
+  }
+  .buyin-chips button:hover{ background:rgba(240,194,74,0.18); color:var(--gold-bright); transform:translateY(-1px); }
+  .buyin-chips button[hidden]{ display:none; }
+
+  #startScreen #playBtn{
+    margin-top:16px; height:47px; padding:0 44px; border-radius:15px; font-size:16.5px; font-style:normal;
+    box-shadow:0 0 18px rgba(240,194,74,0.5), inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -6px 12px rgba(169,124,34,0.25);
+  }
+  #startScreen #playBtn:hover{ box-shadow:0 0 28px rgba(240,194,74,0.7), inset 0 1px 0 rgba(255,255,255,0.55); }
+  #startScreen #playBtn::after{ content:"\2192"; position:absolute; right:19px; top:50%; transform:translateY(-50%); font-style:normal; font-weight:500; font-size:19px; opacity:0.65; }
+
+  #startScreen .hint{
+    display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:9px 16px 9px 17px; border-radius:13px;
+    background:rgba(255,255,255,0.035); color:var(--gray); font-size:10.5px; line-height:15.5px;
+  }
+  #startScreen .hint::before{
+    content:"i"; flex-shrink:0; width:20px; height:20px; margin-top:2px; border-radius:50%; border:2px solid var(--gold);
+    color:var(--gold); font-weight:800; font-size:12px; line-height:16px; text-align:center;
+  }
 </style>
 </head>
 <body>
@@ -580,7 +658,10 @@
   </div>
   <div class="online-pill" id="onlinePill" style="visibility:hidden"><i></i><span><b id="onlineCount">0</b> playing now</span></div>
   <div class="panel">
-    <input id="nameInput" type="text" maxlength="16" placeholder="Enter name">
+    <div class="name-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 20.5v-1c0-3 3-5 7.5-5s7.5 2 7.5 5v1z"/></svg>
+      <input id="nameInput" type="text" maxlength="16" placeholder="Enter name">
+    </div>
 
     <div class="wallet-card">
       <div class="wallet-top">
@@ -607,9 +688,17 @@
 
     <div class="buyin-wrap">
       <label for="buyinInput" class="buyin-label">Buy-in</label>
-      <div class="buyin-field">
-        <span class="buyin-sym">$</span>
-        <input id="buyinInput" type="number" min="1" max="500" step="0.5" value="5" inputmode="decimal">
+      <div class="buyin-row">
+        <div class="buyin-field">
+          <span class="buyin-sym">$</span>
+          <input id="buyinInput" type="number" min="1" max="500" step="0.5" value="5" inputmode="decimal">
+        </div>
+        <div class="buyin-chips">
+          <button type="button" data-buyin="1">$1</button>
+          <button type="button" data-buyin="5">$5</button>
+          <button type="button" data-buyin="10">$10</button>
+          <button type="button" data-buyin="25">$25</button>
+        </div>
       </div>
       <div class="sol-note sol-hidden" id="rakeNote" style="text-align:left;"></div>
     </div>
@@ -2833,7 +2922,17 @@ function syncBuyinField(){
   buyinInput.min = want ? CFG.MIN_BUYIN / SOL.rate : CFG.MIN_BUYIN;
   buyinInput.max = want ? maxCredits / SOL.rate : maxCredits;
   buyinInput.step = want ? 0.01 : 0.5;
+  // The quick-pick buttons follow the box's unit, and any over the current maximum are hidden.
+  document.querySelectorAll('.buyin-chips button').forEach(b => {
+    const credits = Number(b.dataset.buyin);
+    b.textContent = want ? '◎' + String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, '') : '$' + credits;
+    b.hidden = credits > maxCredits;
+  });
 }
+document.querySelectorAll('.buyin-chips button').forEach(b => b.addEventListener('click', () => {
+  const credits = Number(b.dataset.buyin);
+  buyinInput.value = buyinInSol ? +(credits / SOL.rate).toFixed(4) : credits;
+}));
 function solIdleNote(){ return (solIsMain() ? '' : 'Devnet only · ') + 'connect to play with deposited SOL'; }
 /** Words that differ between play-money devnet and real mainnet. */
 function solApplyNetwork(network){
