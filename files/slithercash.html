@@ -504,9 +504,9 @@
   /* ---------- Home screen card ---------- */
   #startScreen .panel{
     max-width:412px; padding:20px 20px 19px; border-radius:25px;
-    border:1px solid rgba(240,194,74,0.65);
-    background:linear-gradient(180deg, #11140d, #0b0f0c 45%, #0e110b);
-    box-shadow:0 0 26px rgba(240,194,74,0.28), 0 24px 60px rgba(0,0,0,0.55), inset 0 0 28px rgba(240,194,74,0.09);
+    border:1px solid rgba(240,194,74,0.28);
+    background:#0f1311;
+    box-shadow:0 24px 60px rgba(0,0,0,0.5);
   }
 
   .name-wrap{ position:relative; }
@@ -517,18 +517,13 @@
   #startScreen #nameInput::placeholder{ color:var(--gray); }
 
   #startScreen .wallet-card{
-    margin-top:18px; padding:16px 19px 4px; border-radius:16px; border:1px solid transparent;
-    background:linear-gradient(180deg, #121612, #0d110e) padding-box,
-      linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.07) 65%, rgba(255,255,255,0)) border-box;
+    margin-top:18px; padding:16px 19px 12px; border-radius:16px; border:1px solid rgba(255,255,255,0.09);
+    background:rgba(255,255,255,0.02);
   }
-  #startScreen .wallet-label{ display:flex; align-items:center; gap:11px; font-size:10.5px; letter-spacing:2.4px; color:var(--gray); }
-  #startScreen .wallet-label::before{
-    content:""; width:22px; height:18px; flex-shrink:0;
-    background:
-      linear-gradient(var(--gold), var(--gold)) left bottom / 3px 100% no-repeat,
-      linear-gradient(var(--gold), var(--gold)) 6px 100% / 4px 45% no-repeat,
-      linear-gradient(var(--gold), var(--gold)) 12px 100% / 4px 65% no-repeat,
-      linear-gradient(var(--gold), var(--gold)) 18px 100% / 4px 90% no-repeat;
+  #startScreen .wallet-label{ display:flex; align-items:center; gap:9px; font-size:10.5px; letter-spacing:2.4px; color:var(--gray); }
+  #startScreen .wallet-label::before{ /* wallet, drawn in the same line style as the name icon */
+    content:""; width:18px; height:18px; flex-shrink:0;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0c24a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 7V5a1.5 1.5 0 0 0-1.500-1.500H5a2 2 0 0 0 0 4h13.500A1.500 1.500 0 0 1 20 9v10a1.500 1.500 0 0 1-1.500 1.500H5a2 2 0 0 1-2-2v-13'/%3E%3Ccircle cx='16' cy='14' r='1'/%3E%3C/svg%3E") center / contain no-repeat;
   }
   #startScreen #walletAmount{ font-size:24px; }
   #startScreen .wallet-sub{ margin-top:5px; font-size:11.5px; color:var(--gray); }
@@ -538,21 +533,22 @@
   #startScreen .wallet-empty{ font-size:11.5px; }
 
   #startScreen .sol-connect-btn{
-    display:flex; align-items:center; justify-content:center; gap:7px; height:39px; margin-top:10px; padding:0;
+    display:flex; align-items:center; justify-content:center; gap:9px; height:40px; margin-top:10px; padding:0;
     border-radius:11px; font-style:normal; font-size:13px; color:#f4f2ff;
-    background:rgba(171,159,242,0.09); box-shadow:inset 0 0 12px rgba(171,159,242,0.12);
+    background:rgba(171,159,242,0.10);
   }
-  #startScreen .sol-connect-btn::before{
-    content:""; width:21px; height:18px;
-    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 18'%3E%3Cpath fill='%23b5ecf7' d='M1 14c2-1 2-3 2-5C3 4 7 1 12 1s8 3 8 7c0 5-4 9-7 9-2 0-2-2-3-2s-2 2-5 2c-2 0-4-2-4-3z'/%3E%3Ccircle cx='12' cy='7' r='1.4' fill='%2315131f'/%3E%3Ccircle cx='16' cy='7' r='1.4' fill='%2315131f'/%3E%3C/svg%3E") center / contain no-repeat;
+  #startScreen .sol-connect-btn:hover{ box-shadow:none; }
+  #startScreen .sol-connect-btn::before{ /* the Phantom app icon */
+    content:""; width:22px; height:22px; border-radius:6px;
+    background:url("data:image/png;base64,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") center / cover no-repeat;
   }
   #startScreen #solNote{ margin-top:6px; }
 
   #startScreen .buyin-wrap{ margin-top:13px; }
-  #startScreen .buyin-label{ display:flex; align-items:center; gap:8px; margin-bottom:8px; color:var(--gray); letter-spacing:2.4px; }
-  #startScreen .buyin-label::before{ content:""; width:4px; height:17px; border-radius:2px; background:var(--gold); box-shadow:0 0 8px rgba(240,194,74,0.7); }
+  #startScreen .buyin-label{ margin-bottom:8px; color:var(--gray); letter-spacing:2.4px; }
   .buyin-row{ display:flex; align-items:center; gap:9px; }
-  #startScreen .buyin-field{ flex:1; min-width:0; height:42px; border-radius:13px; border-color:rgba(255,255,255,0.11); border-left:3px solid rgba(240,194,74,0.45); }
+  #startScreen .buyin-field{ flex:1; min-width:0; height:42px; border-radius:13px; border-color:rgba(255,255,255,0.11); }
+  #startScreen .buyin-field:focus-within{ border-color:rgba(240,194,74,0.5); }
   #startScreen #buyinInput{ padding:0 12px; }
   .buyin-chips{ display:flex; gap:3px; }
   .buyin-chips button{
@@ -565,18 +561,19 @@
 
   #startScreen #playBtn{
     margin-top:16px; height:47px; padding:0 44px; border-radius:15px; font-size:16.5px; font-style:normal;
-    box-shadow:0 0 18px rgba(240,194,74,0.5), inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -6px 12px rgba(169,124,34,0.25);
+    box-shadow:0 3px 0 var(--gold-deep), inset 0 1px 0 rgba(255,255,255,0.45);
   }
-  #startScreen #playBtn:hover{ box-shadow:0 0 28px rgba(240,194,74,0.7), inset 0 1px 0 rgba(255,255,255,0.55); }
+  #startScreen #playBtn:hover{ transform:translateY(-1px); box-shadow:0 4px 0 var(--gold-deep), inset 0 1px 0 rgba(255,255,255,0.45); }
+  #startScreen #playBtn:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--gold-deep); }
   #startScreen #playBtn::after{ content:"\2192"; position:absolute; right:19px; top:50%; transform:translateY(-50%); font-style:normal; font-weight:500; font-size:19px; opacity:0.65; }
 
   #startScreen .hint{
-    display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:9px 16px 9px 17px; border-radius:13px;
-    background:rgba(255,255,255,0.035); color:var(--gray); font-size:10.5px; line-height:15.5px;
+    display:flex; align-items:center; gap:12px; margin-top:14px; padding:10px 16px; border-radius:13px;
+    background:rgba(255,255,255,0.035); color:var(--gray); font-size:10.5px; line-height:15.5px; text-align:left;
   }
-  #startScreen .hint::before{
-    content:"i"; flex-shrink:0; width:20px; height:20px; margin-top:2px; border-radius:50%; border:2px solid var(--gold);
-    color:var(--gold); font-weight:800; font-size:12px; line-height:16px; text-align:center;
+  #startScreen .hint::before{ /* drawn as a picture so the "i" sits dead centre whatever the font does */
+    content:""; flex-shrink:0; width:20px; height:20px;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='none' stroke='%23f0c24a' stroke-width='1.6'/%3E%3Ccircle cx='10' cy='6' r='1.25' fill='%23f0c24a'/%3E%3Crect x='9' y='8.5' width='2' height='6.5' rx='1' fill='%23f0c24a'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 </style>
 </head>
