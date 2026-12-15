@@ -331,7 +331,7 @@
   #loadingScreen.hidden{ opacity:0; pointer-events:none; }
   .loading-logo{ font-family:var(--font); font-style:italic; font-weight:900; font-size:32px; letter-spacing:3px; color:var(--gold-bright); text-shadow:0 0 18px rgba(240,194,74,0.4); text-transform:uppercase; }
   .loading-logo span{ color:var(--white-muted); }
-  #loadingSnake{ display:block; margin-top:26px; width:320px; height:96px; max-width:calc(var(--fw) * 0.9); }
+  #loadingSnake{ display:block; margin-top:28px; width:280px; height:36px; max-width:calc(var(--fw) * 0.8); }
 
   /* ---------- Brand mark (menu only) ---------- */
   .brand-mark{ position:absolute; top:24px; left:28px; font-family:var(--font); font-style:italic; font-weight:900; font-size:14px; letter-spacing:2px; color:var(--gold-bright); text-transform:uppercase; opacity:0; }
@@ -3294,70 +3294,42 @@ document.getElementById('demoResetBtn').addEventListener('click', async ()=>{
   }catch(e){ demoSay(e.message); }
 });
 /* ============================== LOADING SCREEN ============================== */
-/* The loader is a snake swimming across the screen. It grows as it eats the coins on its way, and by the time it
-   reaches the far side the page is ready. It wears whichever skin is equipped. */
+/* The loader is a plain progress bar made of a snake: it grows from left to right and the page opens when it
+   reaches the end. It wears whichever skin is equipped. */
 function runLoadingScreen(){
   const cv = document.getElementById('loadingSnake'), g = cv.getContext('2d');
-  const W = 320, H = 96, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = 280, H = 36, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const skin = SKINS[usableSkin()] || SKINS[0];
   const duration = 3800 + Math.random()*400;
   const start = performance.now();
-  const R = 11, SPACING = 4, N = 260, U0 = -0.4, U1 = 1.05;   // body radius, gap between body points, path samples, path range
-  const COINS = [0.08, 0.19, 0.3, 0.41, 0.52, 0.63, 0.74, 0.85, 0.94];
-  const xs = new Float32Array(N), ys = new Float32Array(N), cum = new Float32Array(N);
+  const R = 10, SPACING = 3, CY = H / 2;
 
   startMenuBg();
 
-  function buildPath(t){ // a travelling wave, so the whole body ripples as it goes
-    for(let i = 0; i < N; i++){
-      const u = U0 + (U1 - U0) * i / (N - 1);
-      xs[i] = 14 + (W - 28) * u;
-      ys[i] = H / 2 + 19 * Math.sin(u * 13 - t * 2.4);
-      cum[i] = i ? cum[i-1] + Math.hypot(xs[i] - xs[i-1], ys[i] - ys[i-1]) : 0;
-    }
-  }
-  const idxAtU = (u)=> Math.round((u - U0) / (U1 - U0) * (N - 1));
-  function at(s){ // the point s pixels along the path
-    let lo = 0, hi = N - 1;
-    s = clamp(s, 0, cum[N-1]);
-    while(hi - lo > 1){ const mid = (lo + hi) >> 1; if(cum[mid] <= s) lo = mid; else hi = mid; }
-    const f = (s - cum[lo]) / Math.max(1e-6, cum[hi] - cum[lo]);
-    return { x: xs[lo] + (xs[hi] - xs[lo]) * f, y: ys[lo] + (ys[hi] - ys[lo]) * f };
-  }
-
-  function draw(pct, now){
-    const t = now / 1000, k = pct * pct * (3 - 2 * pct);
-    buildPath(t);
+  function draw(pct){
     g.clearRect(0, 0, W, H);
-    const s0 = cum[idxAtU(0)], sEnd = cum[idxAtU(1)];
-    const head = s0 + (sEnd - s0) * k;
-    // the coins still ahead of the snake
-    for(const u of COINS){
-      const i = idxAtU(u);
-      if(cum[i] <= head) continue;
-      const pulse = 1 + Math.sin(t * 4 + u * 20) * 0.1, size = 64 * (5.5 * pulse / orbSprites.SMALL_R);
-      g.drawImage(orbSprites.small, xs[i] - size / 2, ys[i] - size / 2, size, size);
-    }
-    // the body: it starts short and gets longer with every coin
-    const len = 30 + 190 * k, count = Math.round(len / SPACING);
+    // the empty track
+    g.fillStyle = 'rgba(255,255,255,0.06)';
+    g.beginPath(); g.roundRect(0, CY - R, W, R * 2, R); g.fill();
+    // the snake: its tail stays put and its head moves along the track
+    const headX = R + (W - 2 * R) * pct;
     const pts = [];
-    for(let i = 0; i <= count; i++) pts.push(at(head - i * SPACING));
+    for(let x = headX; x >= R - 0.01; x -= SPACING) pts.push({ x, y: CY });
+    if(pts.length < 2) pts.push({ x: R - SPACING, y: CY });
     paintBody(g, pts, R, skin, 0, SPACING);
-    // the eyes look the way it is going
-    const hp = pts[0], nx = pts[2], ang = Math.atan2(hp.y - nx.y, hp.x - nx.x);
     for(const side of [1, -1]){
-      const ex = hp.x + Math.cos(ang + side * 0.75) * R * 0.55, ey = hp.y + Math.sin(ang + side * 0.75) * R * 0.55;
+      const ex = headX + Math.cos(side * 0.75) * R * 0.55, ey = CY + Math.sin(side * 0.75) * R * 0.55;
       g.beginPath(); g.fillStyle = '#f4f4f0'; g.arc(ex, ey, R * 0.38, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.fillStyle = '#141414'; g.arc(ex + Math.cos(ang) * R * 0.14, ey + Math.sin(ang) * R * 0.14, R * 0.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.fillStyle = '#141414'; g.arc(ex + R * 0.14, ey, R * 0.2, 0, Math.PI * 2); g.fill();
     }
   }
 
   function step(t){
     const elapsed = t - start;
     const pct = clamp(elapsed/duration, 0, 1);
-    draw(pct, t);
+    draw(pct);
     if(pct < 1){ requestAnimationFrame(step); }
     else {
       loadingScreen.classList.add('hidden');
