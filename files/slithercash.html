@@ -796,9 +796,9 @@ const CFG = {
   BOOST_MULT: 1.9,
   TURN_RATE_BASE: 5.6,
   BOOST_DRAIN_INTERVAL: 0.11,
-  CAM_ZOOM_MAX: 1.6,
-  CAM_ZOOM_MIN: 0.45,
-  CAM_ZOOM_SQRT_K: 0.037,
+  CAM_ZOOM_MAX: 1.5,
+  CAM_ZOOM_MIN: 0.8,
+  CAM_ZOOM_SQRT_K: 0.022,
   CAM_FOLLOW: 9,
   GRID_CELL: 46,
   DEATH_OUTRO_DURATION: 1.15,
@@ -1480,8 +1480,27 @@ function updateRankTracking(){
 }
 
 /* ============================== RENDER: WORLD ============================== */
+/* The floor is one small tile of hexagons, drawn once and repeated. */
+const HEX_TILE_W = 140, HEX_TILE_H = 242, HEX_WORLD_W = 84; // tile size in pixels, and how wide one hexagon is on the map
+const hexPattern = (function(){
+  const c = document.createElement('canvas'); c.width = HEX_TILE_W; c.height = HEX_TILE_H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#080a0f'; g.fillRect(0, 0, HEX_TILE_W, HEX_TILE_H);
+  const s = HEX_TILE_W / Math.sqrt(3), rad = s * 0.92;
+  for(const [cx, cy] of [[0,0], [HEX_TILE_W,0], [HEX_TILE_W/2, HEX_TILE_H/2], [0,HEX_TILE_H], [HEX_TILE_W,HEX_TILE_H]]){
+    const shade = g.createLinearGradient(0, cy - rad, 0, cy + rad);
+    shade.addColorStop(0, '#1a212c'); shade.addColorStop(1, '#0f131a');
+    g.beginPath();
+    for(let k = 0; k < 6; k++){
+      const a = Math.PI / 3 * k - Math.PI / 2;
+      g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+    }
+    g.closePath(); g.fillStyle = shade; g.fill();
+  }
+  return ctx.createPattern(c, 'repeat');
+})();
 function drawBackground(){
-  ctx.fillStyle = '#050705';
+  ctx.fillStyle = '#040507';
   ctx.fillRect(0,0,canvas.width,canvas.height);
 
   const centerScreen = worldToScreen(0,0);
@@ -1490,26 +1509,10 @@ function drawBackground(){
   ctx.save();
   ctx.beginPath();
   ctx.arc(centerScreen.x, centerScreen.y, R, 0, Math.PI*2);
-  ctx.clip();
-
-  const grad = ctx.createRadialGradient(centerScreen.x,centerScreen.y,0,centerScreen.x,centerScreen.y,R);
-  grad.addColorStop(0,'#173f2c');
-  grad.addColorStop(1,'#081a12');
-  ctx.fillStyle = grad;
-  ctx.fillRect(centerScreen.x-R, centerScreen.y-R, R*2, R*2);
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.045)';
-  ctx.lineWidth = 1;
-  const gridSize = 120 * camera.zoom;
-  const offX = ((canvas.width/2 - camera.x*camera.zoom) % gridSize + gridSize) % gridSize;
-  const offY = ((canvas.height/2 - camera.y*camera.zoom) % gridSize + gridSize) % gridSize;
-  for(let x=offX; x<canvas.width; x+=gridSize){
-    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke();
-  }
-  for(let y=offY; y<canvas.height; y+=gridSize){
-    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke();
-  }
-
+  const k = HEX_WORLD_W * camera.zoom / HEX_TILE_W; // tile pixels to screen pixels; the tiles stay fixed to the map
+  hexPattern.setTransform(new DOMMatrix([k, 0, 0, k, centerScreen.x, centerScreen.y]));
+  ctx.fillStyle = hexPattern;
+  ctx.fill();
   ctx.restore();
 
   ctx.beginPath();
@@ -1574,63 +1577,67 @@ function drawSmoothPath(pctx, pts){
   pctx.quadraticCurveTo(pts[L-2].x, pts[L-2].y, pts[L-1].x, pts[L-1].y);
 }
 
-/* Bands use the identical curve-piece math as drawSmoothPath, so colored
-   segments always sit exactly on top of the outline — even mid-turn. */
-function drawColorBands(pctx, pts, colors, r, timeShift, bandLenOverride){
-  const bandLen = bandLenOverride || 5;
-  const L = pts.length;
-  // `colors` is either a list of colours that repeat in bands, or a function (index, length) -> colour string
-  const byFn = typeof colors === 'function';
-  pctx.lineJoin = 'round'; pctx.lineCap = 'round';
-  if(L < 3){
-    pctx.beginPath(); drawSmoothPath(pctx, pts);
-    pctx.strokeStyle = byFn ? colors(0, L) : colors[0]; pctx.lineWidth = r*2; pctx.stroke();
-    return;
-  }
-  function anchor(k){
-    if(k<=0) return pts[0];
-    if(k>=L-1) return pts[L-1];
-    return { x:(pts[k].x+pts[k+1].x)/2, y:(pts[k].y+pts[k+1].y)/2 };
-  }
-  function bandOf(idx){
-    if(byFn) return colors(idx, L);
-    return (((Math.floor((idx+timeShift)/bandLen))%colors.length)+colors.length)%colors.length;
-  }
-  const totalPieces = L-1; // piece indices 0..L-2; piece L-2 is the tail cap
-  let k = 0;
-  while(k < totalPieces){
-    const band = bandOf(Math.min(k+1, L-1));
-    let j = k;
-    while(j < totalPieces && bandOf(Math.min(j+1, L-1)) === band){ j++; }
-    pctx.beginPath();
-    const startA = anchor(k);
-    pctx.moveTo(startA.x, startA.y);
-    for(let p=k; p<j; p++){
-      if(p < L-2){
-        const c = pts[p+1];
-        const e = anchor(p+1);
-        pctx.quadraticCurveTo(c.x, c.y, e.x, e.y);
-      } else {
-        pctx.quadraticCurveTo(pts[L-2].x, pts[L-2].y, pts[L-1].x, pts[L-1].y);
-      }
-    }
-    pctx.strokeStyle = byFn ? band : colors[band];
-    pctx.lineWidth = r*2;
-    pctx.stroke();
-    k = j;
-  }
+/* One shaded disc per colour, drawn once and then stamped along the body. The soft dark rim around it falls on whatever
+   lies underneath, which is what separates one coil from the next when a snake crosses itself. */
+const DISC_R = 56, DISC_SIZE = 144; // the body radius and the picture size, in the picture's pixels
+const discCache = new Map();
+function bodyDisc(color){
+  let d = discCache.get(color);
+  if(d) return d;
+  if(discCache.size > 300) discCache.clear();
+  d = document.createElement('canvas'); d.width = d.height = DISC_SIZE;
+  const g = d.getContext('2d'), m = DISC_SIZE / 2;
+  const halo = g.createRadialGradient(m, m, DISC_R * 0.92, m, m, m);
+  halo.addColorStop(0, 'rgba(0,0,0,0.20)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = halo; g.beginPath(); g.arc(m, m, m, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.arc(m, m, DISC_R, 0, Math.PI*2);
+  g.fillStyle = color; g.fill();
+  const light = g.createRadialGradient(m, m - DISC_R * 0.12, 0, m, m, DISC_R);
+  light.addColorStop(0, 'rgba(255,255,255,0.45)');
+  light.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+  light.addColorStop(0.78, 'rgba(0,0,0,0.04)');
+  light.addColorStop(1, 'rgba(0,0,0,0.36)');
+  g.fillStyle = light; g.fill();
+  discCache.set(color, d);
+  return d;
 }
 
-/* The body colour for a skin: a function-coloured (patterned or animated) skin, or a flat/banded one. */
-function paintBody(c, pts, r, skin, seed, bandLen){
-  if(skin.colorAt){
-    const t = performance.now() / 1000;
-    drawColorBands(c, pts, (i, L)=> skin.colorAt(i, L, t), r, seed, bandLen);
-  } else if(skin.colors.length > 1){
-    drawColorBands(c, pts, skin.colors, r, seed, bandLen);
-  } else {
-    c.beginPath(); drawSmoothPath(c, pts);
-    c.strokeStyle = skin.colors[0]; c.lineWidth = r*2; c.stroke();
+/** Stamps the body from tail to head. `unit` is the distance in pixels that counts as one step of a skin's pattern. */
+function paintBody(c, pts, r, skin, seed, unit){
+  const step = Math.max(1.2, r * (snakeQuality === 0 ? 0.42 : 0.3)); // wider apart when the screen is crowded
+  const spots = [pts[0].x, pts[0].y, 0];
+  let travelled = 0, next = step;
+  for(let i = 1; i < pts.length; i++){
+    const a = pts[i-1], b = pts[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+    if(len <= 0) continue;
+    while(next <= travelled + len){
+      const f = (next - travelled) / len;
+      spots.push(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, next);
+      next += step;
+    }
+    travelled += len;
+  }
+  const tail = pts[pts.length - 1];
+  spots.push(tail.x, tail.y, travelled);
+
+  const total = Math.max(2, Math.round(travelled / unit) + 1);
+  const plain = !skin.colorAt && skin.colors.length === 1;
+  // plain colours get gentle light and dark rings, so they do not look like a flat tube
+  const rings = plain ? [skin.colors[0], mixHex(skin.colors[0], '#ffffff', 0.14), skin.colors[0], mixHex(skin.colors[0], '#000000', 0.14)] : null;
+  const t = performance.now() / 1000;
+  const size = DISC_SIZE * r / DISC_R, half = size / 2;
+  const w = c.canvas.width, h = c.canvas.height;
+  for(let k = spots.length - 3; k >= 0; k -= 3){
+    const x = spots[k], y = spots[k+1];
+    if(x < -half || y < -half || x > w + half || y > h + half) continue;
+    const idx = Math.floor(spots[k+2] / unit);
+    let color;
+    if(skin.colorAt) color = skin.colorAt(idx, total, t);
+    else {
+      const list = rings || skin.colors;
+      color = list[Math.floor((idx + seed) / 4) % list.length | 0];
+    }
+    c.drawImage(bodyDisc(color), x - half, y - half, size, size);
   }
 }
 
@@ -1668,14 +1675,14 @@ function drawCashoutRing(snake){
   const h = worldToScreen(snake.head.x, snake.head.y);
   const r = radiusFor(snake) * camera.zoom;
   const ringR = r * 1.75 + 7, lw = Math.max(3, r * 0.3);
-  const p = clamp(snake.co / 100, 0, 1), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 160);
+  const p = clamp((snake.coShown || snake.co) / 100, 0, 1);
   ctx.save();
   ctx.lineCap = 'round';
   ctx.beginPath(); ctx.arc(h.x, h.y, ringR, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = lw; ctx.stroke(); // the empty track
   ctx.beginPath(); ctx.arc(h.x, h.y, ringR, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2);
-  ctx.shadowColor = 'rgba(255,201,40,' + (0.55 + 0.35 * pulse) + ')'; ctx.shadowBlur = 10 + 8 * pulse;
-  ctx.strokeStyle = '#ffc928'; ctx.lineWidth = lw; ctx.stroke();                // the part that has filled up
+  ctx.strokeStyle = 'rgba(255,201,40,0.25)'; ctx.lineWidth = lw * 2.2; ctx.stroke(); // soft steady glow
+  ctx.strokeStyle = '#ffc928'; ctx.lineWidth = lw; ctx.stroke();                     // the part that has filled up
   ctx.restore();
   if(r > 5){
     ctx.save(); ctx.font = "800 " + Math.max(10, Math.min(15, r * 0.5)) + "px 'Exo 2', sans-serif"; ctx.textAlign = 'center';
@@ -1707,15 +1714,10 @@ let snakeQuality = 2;
 function drawSnakeBody(snake){
   const pts = snake.points;
   if(pts.length<2) return;
-  const wr = radiusFor(snake), r = wr * camera.zoom;
+  const r = radiusFor(snake) * camera.zoom;
   const skin = SKINS[snake.skinIndex] || SKINS[0];
-  const simple = !skin.colorAt && skin.colors.length === 1;
-  // A plain-coloured body does not need a point every 4 units: one every few is just as smooth and far cheaper.
-  // (Patterned skins colour by point, so they keep every point.)
-  const stride = simple ? Math.max(1, Math.round(wr / 6)) : 1;
   const screenPts = [worldToScreen(snake.head.x, snake.head.y)];
-  for(let i = 0; i < pts.length; i += stride) screenPts.push(worldToScreen(pts[i].x, pts[i].y));
-  if(stride > 1 && (pts.length - 1) % stride) screenPts.push(worldToScreen(pts[pts.length - 1].x, pts[pts.length - 1].y));
+  for(let i = 0; i < pts.length; i++) screenPts.push(worldToScreen(pts[i].x, pts[i].y));
 
   // Level of detail: tiny/far-away snakes get a single cheap stroke instead
   // of the full multi-pass shading — keeps frame time down when zoomed out
@@ -1731,69 +1733,33 @@ function drawSnakeBody(snake){
     return;
   }
 
-  // The curve is built once and stroked for every pass, moved with translate() instead of rebuilding shifted copies.
   const path = new Path2D();
   drawSmoothPath(path, screenPts);
   const q = snakeQuality;
+  const hp = screenPts[0];
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-
-  if(q >= 2){ // soft cast shadow onto the ground beneath the whole body (light from upper-left)
-    ctx.save(); ctx.translate(r*0.32, r*0.5);
-    ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = r*2.1; ctx.stroke(path);
+  if(q >= 1){ // soft shadow on the floor under the whole body
+    ctx.save(); ctx.translate(r*0.3, r*0.45);
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = r*2.1; ctx.stroke(path);
     ctx.restore();
   }
-
-  // dark outline for definition
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = r*2 + 3; ctx.stroke(path);
-
-  if(q >= 1){ // underside tube shade
-    ctx.save(); ctx.translate(0, r*0.26);
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = r*1.15; ctx.stroke(path);
-    ctx.restore();
+  if(snake.boosting && r > 3){ // glow around the body while boosting
+    ctx.strokeStyle = snake.glow;
+    ctx.globalAlpha = 0.14; ctx.lineWidth = r*3.4; ctx.stroke(path);
+    ctx.globalAlpha = 0.22; ctx.lineWidth = r*2.6; ctx.stroke(path);
+    ctx.globalAlpha = 1;
   }
-
-  if(simple){ ctx.strokeStyle = skin.colors[0]; ctx.lineWidth = r*2; ctx.stroke(path); }
-  else paintBody(ctx, screenPts, r, skin, snake.colorSeed || 0);
+  paintBody(ctx, screenPts, r, skin, snake.colorSeed || 0, CFG.POINT_SPACING * camera.zoom);
   drawSkinExtras(ctx, screenPts, r, skin);
-
-  if(q >= 1){ // broad top-lit highlight (rounds the tube)
-    ctx.save(); ctx.translate(0, -r*0.34);
-    ctx.strokeStyle = snake.boosting ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = Math.max(1, r*0.55); ctx.stroke(path);
-    ctx.restore();
-  }
-
-  if(q >= 2){ // crisp specular shine line for a glossy, classic snake-game finish
-    ctx.save(); ctx.translate(-r*0.12, -r*0.5);
-    ctx.strokeStyle = snake.boosting ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.32)';
-    ctx.lineWidth = Math.max(0.8, r*0.18); ctx.stroke(path);
-    ctx.restore();
-  }
-
-  if(snake.boosting && r > 3){ // a soft glow while boosting (a wide faint stroke: a blur filter per snake is far too slow)
-    ctx.globalAlpha = 0.2;
-    ctx.strokeStyle = snake.glow; ctx.lineWidth = r*2.8; ctx.stroke(path);
-  }
   ctx.restore();
-  const hp = screenPts[0];
-
-  // glossy rounded head cap
-  const headGrad = ctx.createRadialGradient(hp.x - r*0.3, hp.y - r*0.3, r*0.15, hp.x, hp.y, r*1.05);
-  headGrad.addColorStop(0, 'rgba(255,255,255,0.38)');
-  headGrad.addColorStop(0.45, 'rgba(255,255,255,0.05)');
-  headGrad.addColorStop(1, 'rgba(0,0,0,0.12)');
-  ctx.beginPath();
-  ctx.fillStyle = headGrad;
-  ctx.arc(hp.x, hp.y, r*1.02, 0, Math.PI*2);
-  ctx.fill();
 
   const lookRaw = snake.isPlayer ? (snake.cursorAngle !== undefined ? snake.cursorAngle : snake.targetAngle) : snake.targetAngle;
   const lookAngle = snake.angle + clamp(normAngle(lookRaw - snake.angle), -0.65, 0.65);
 
-  const socketSpread = 0.85;
-  const eyeR = Math.max(2, r*0.34);
-  const pupilR = Math.max(1.1, r*0.16);
+  const socketSpread = 0.75;
+  const eyeR = Math.max(2, r*0.38);
+  const pupilR = Math.max(1.1, r*0.21);
   const pupilRange = eyeR - pupilR;
 
   for(const side of [1,-1]){
@@ -1801,6 +1767,7 @@ function drawSnakeBody(snake){
     const sx = hp.x + Math.cos(socketAngle)*r*0.55;
     const sy = hp.y + Math.sin(socketAngle)*r*0.55;
     ctx.beginPath(); ctx.fillStyle = '#f4f4f0'; ctx.arc(sx, sy, eyeR, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(0.5, r*0.05); ctx.stroke();
     const px = sx + Math.cos(lookAngle)*pupilRange*0.6;
     const py = sy + Math.sin(lookAngle)*pupilRange*0.6;
     ctx.beginPath(); ctx.fillStyle = '#141414'; ctx.arc(px, py, pupilR, 0, Math.PI*2); ctx.fill();
@@ -1858,7 +1825,7 @@ function drawMinimap(){
   mmCtx.clearRect(0,0,130,130);
   mmCtx.save();
   mmCtx.beginPath(); mmCtx.arc(65,65,62,0,Math.PI*2); mmCtx.clip();
-  mmCtx.fillStyle = 'rgba(18,74,51,0.35)';
+  mmCtx.fillStyle = 'rgba(20,26,36,0.6)';
   mmCtx.fillRect(0,0,130,130);
   mmCtx.restore();
 
@@ -1942,16 +1909,8 @@ function renderPreviewSnake(pctx, w, h, skin, t, id){
     pts.push({x,y});
   }
 
-  pctx.lineJoin = 'round'; pctx.lineCap = 'round';
-  pctx.beginPath(); drawSmoothPath(pctx, pts);
-  pctx.strokeStyle = 'rgba(0,0,0,0.35)'; pctx.lineWidth = r*2+3; pctx.stroke();
-
-  paintBody(pctx, pts, r, skin, (id||0)*1.7, 2);
+  paintBody(pctx, pts, r, skin, (id||0)*1.7, spacing / 2);
   drawSkinExtras(pctx, pts, r, skin);
-
-  const hlPts = pts.map(p=>({x:p.x, y:p.y - r*0.3}));
-  pctx.beginPath(); drawSmoothPath(pctx, hlPts);
-  pctx.strokeStyle = 'rgba(255,255,255,0.22)'; pctx.lineWidth = Math.max(1, r*0.4); pctx.stroke();
 
   const headAngle = Math.atan2(pts[0].y-pts[1].y, pts[0].x-pts[1].x);
   for(const side of [1,-1]){
@@ -2317,6 +2276,14 @@ function netInterpolate(dt, snapAhead){
     } else {
       head0.x = rs.head.x; head0.y = rs.head.y;
     }
+
+    // The server says how far the cash-out hold is a few times a second; in between, the ring keeps filling at the same rate.
+    if(rs.co > 0){
+      const rate = 100000 / CASH_HOLD_MS; // percent per second
+      const target = Math.min(100, rs.co + ((now - rs.snapAt) / 1000 + oneWay) * rate);
+      const shown = rs.coShown || rs.co;
+      rs.coShown = Math.max(shown, Math.min(target, shown + rate * dt * 1.5)); // never runs backwards, catches up gently
+    } else rs.coShown = 0;
 
     const targetCount = Math.max(4, Math.round(rs.length / CFG.POINT_SPACING));
 
