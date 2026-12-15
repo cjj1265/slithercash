@@ -331,9 +331,7 @@
   #loadingScreen.hidden{ opacity:0; pointer-events:none; }
   .loading-logo{ font-family:var(--font); font-style:italic; font-weight:900; font-size:32px; letter-spacing:3px; color:var(--gold-bright); text-shadow:0 0 18px rgba(240,194,74,0.4); text-transform:uppercase; }
   .loading-logo span{ color:var(--white-muted); }
-  .loading-bar-track{ margin-top:28px; width:250px; max-width:calc(var(--fw) * 0.7); height:7px; border-radius:999px; background:rgba(255,255,255,0.06); overflow:hidden; box-shadow:inset 0 0 4px rgba(0,0,0,0.6); }
-  .loading-bar-fill{ height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#f0c24a,#ffe27a); box-shadow:0 0 14px 2px rgba(240,194,74,0.8), 0 0 28px 6px rgba(240,194,74,0.3); }
-  .loading-tip{ margin-top:20px; font-size:12px; color:var(--dim); max-width:290px; text-align:center; letter-spacing:0.2px; line-height:1.6; min-height:32px; padding:0 12px; }
+  #loadingSnake{ display:block; margin-top:26px; width:320px; height:96px; max-width:calc(var(--fw) * 0.9); }
 
   /* ---------- Brand mark (menu only) ---------- */
   .brand-mark{ position:absolute; top:24px; left:28px; font-family:var(--font); font-style:italic; font-weight:900; font-size:14px; letter-spacing:2px; color:var(--gold-bright); text-transform:uppercase; opacity:0; }
@@ -470,6 +468,16 @@
     background:rgba(255,255,255,0.05); border:1px solid var(--hairline); transition:color .15s, border-color .15s, transform .15s; }
   .sound-btn:hover{ color:var(--gold-bright); border-color:var(--gold-bright); transform:translateY(-2px); }
   .sound-btn svg{ width:20px; height:20px; fill:currentColor; }
+  .help-btn{ width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; color:var(--white-muted);
+    background:rgba(255,255,255,0.05); border:1px solid var(--hairline); transition:color .15s, border-color .15s, transform .15s; }
+  .help-btn:hover{ color:var(--gold-bright); border-color:var(--gold-bright); transform:translateY(-2px); }
+  .help-btn svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .help-box{ max-width:440px; max-height:calc(var(--fh) - 32px); overflow-y:auto; text-align:left; padding:26px 26px 22px; scrollbar-width:thin; }
+  .help-box .sol-title{ text-align:center; margin-bottom:6px; }
+  .help-box h4{ margin:18px 0 5px; font-size:10.5px; letter-spacing:1.8px; text-transform:uppercase; color:var(--gold); font-weight:700; }
+  .help-box p{ font-size:12.5px; line-height:1.55; color:var(--white-muted); font-weight:500; }
+  .help-box p + p{ margin-top:7px; }
+  .help-box .help-last{ margin-top:18px; padding-top:14px; border-top:1px solid var(--hairline); color:var(--dim); font-size:12px; }
   .sound-btn .cross{ display:none; }
   .sound-btn.muted .waves{ display:none; }
   .sound-btn.muted .cross{ display:block; }
@@ -618,8 +626,7 @@
 <!-- Loading screen -->
 <div id="loadingScreen">
   <div class="loading-logo">snakepay<span>.lol</span></div>
-  <div class="loading-bar-track"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
-  <div class="loading-tip" id="loadingTip"></div>
+  <canvas id="loadingSnake" aria-label="Loading"></canvas>
 </div>
 
 <!-- Start screen -->
@@ -645,6 +652,7 @@
     <div id="demoMsg" class="demo-msg"></div>
   </div>
   <div class="social-links">
+    <button type="button" class="help-btn" id="helpBtn" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.3a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.3-1.7 2.5"/><circle cx="12" cy="18.6" r="0.6" fill="currentColor"/></svg></button>
     <button type="button" class="sound-btn" aria-label="Sound on" data-nosound><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M3 9v6h4l5 4V5L7 9H3z"/><path class="waves" d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cross" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <a href="https://www.tiktok.com/@snakepay.lol" target="_blank" rel="noopener noreferrer" aria-label="SnakePay on TikTok" title="TikTok">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
@@ -744,6 +752,34 @@
   </div>
 </div>
 <!-- Solana: deposit modal -->
+<div id="helpModal" class="sol-modal hidden" role="dialog" aria-modal="true" aria-label="How to play">
+  <div class="sol-box help-box">
+    <button type="button" class="sol-x" data-help-close aria-label="Close">&times;</button>
+    <div class="sol-title">How to play</div>
+
+    <h4>The idea</h4>
+    <p>You pay to get in, and your snake starts at a size that matches what you paid. Eat coins to grow. The bigger you get, the more you're worth. Cash out whenever you like and you keep it. Die and it's gone.</p>
+
+    <h4>Moving</h4>
+    <p>Steer with the mouse, or drag a finger on your phone. Hold click, space or BOOST to go faster. Boosting burns some of your length and drops it behind you as coins, so it costs real money. Save it for getting away or cutting someone off.</p>
+
+    <h4>Where the coins come from</h4>
+    <p>There's no free money on the map. Coins come from other players: when a snake dies, everything it was worth spills out for anyone to grab. Boosting snakes leave a trail too.</p>
+
+    <h4>Dying</h4>
+    <p>Touch another snake's body with your head and you're out. Same for the edge of the map. Your own body can't hurt you. Big snakes turn slower, so a sharp turn is the best way to lose a whale. New snakes can't be hurt for the first few seconds, but boosting ends that early.</p>
+
+    <h4>Cashing out</h4>
+    <p>Hold the Cash Out button (or the C key) for <span id="helpHold">5</span> seconds. You have to stay alive the whole time, and a ring fills up around your head that every other player can see, so expect company. You can't cash out in your first <span id="helpMin">10</span> seconds.</p>
+
+    <h4>The money</h4>
+    <p>With a wallet connected you're playing with real SOL. When you cash out, the house takes a fee from your profit only. If you leave at or below your buy-in there's no fee. The exact percentage shows under the buy-in box once you connect.</p>
+    <p>If you close the tab or lose your connection mid-game, you lose your buy-in.</p>
+    <p>Without a wallet you play with practice money that only lives on your device. It isn't worth anything.</p>
+    <p class="help-last">Only buy in with money you're fine losing.</p>
+  </div>
+</div>
+
 <div id="depositModal" class="sol-modal hidden">
   <div class="sol-box">
     <button type="button" class="sol-x" data-sol-close aria-label="Close">&times;</button>
@@ -1005,19 +1041,6 @@ const BOT_NAME_PARTS2 = ["Roller","Stacker","Hustler","Baron","Whale","Grinder",
 function randName(){
   return BOT_NAME_PARTS1[(Math.random()*BOT_NAME_PARTS1.length)|0] + BOT_NAME_PARTS2[(Math.random()*BOT_NAME_PARTS2.length)|0];
 }
-
-const LOADING_TIPS = [
-  "Boosting burns your bankroll to move faster — use it to escape, not to chase.",
-  "Bigger snakes turn slower. Cut sharp corners to shake a whale.",
-  "Coins only drop when a snake busts or boosts — there's no free money on the map.",
-  "Watch the minimap in the corner — clusters usually mean a fight, or a kill.",
-  "Cash out early and often. A live stack beats a dead one.",
-  "The arena boundary is just as deadly as another player.",
-  "Circling a smaller snake can cut off its escape route.",
-  "Your buy-in sets your starting size — bigger buy-ins start bigger.",
-  "Rank is tracked live — check your best rank on the results screen.",
-  "Cash bundles are worth more than coins — but everyone can see them glow.",
-];
 
 /* ============================== UTIL ============================== */
 function rand(a,b){ return a + Math.random()*(b-a); }
@@ -3164,6 +3187,16 @@ function solInit(){
     m.addEventListener('click', (e)=>{ if(e.target === m || e.target.hasAttribute('data-sol-close')) m.classList.add('hidden'); });
   });
 
+  // the how-to-play window; the numbers in it come from the server's settings when it has told us
+  const helpModal = document.getElementById('helpModal');
+  document.getElementById('helpBtn').addEventListener('click', ()=>{
+    document.getElementById('helpHold').textContent = Math.round(CASH_HOLD_MS / 1000);
+    document.getElementById('helpMin').textContent = Math.round(MIN_PLAY_MS / 1000);
+    helpModal.classList.remove('hidden');
+  });
+  helpModal.addEventListener('click', (e)=>{ if(e.target === helpModal || e.target.hasAttribute('data-help-close')) helpModal.classList.add('hidden'); });
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') helpModal.classList.add('hidden'); });
+
   const provider = solProvider();
   if(provider && provider.on){
     // Phantom fires these when it locks itself, when its popup opens, or when the user switches account.
@@ -3261,18 +3294,70 @@ document.getElementById('demoResetBtn').addEventListener('click', async ()=>{
   }catch(e){ demoSay(e.message); }
 });
 /* ============================== LOADING SCREEN ============================== */
+/* The loader is a snake swimming across the screen. It grows as it eats the coins on its way, and by the time it
+   reaches the far side the page is ready. It wears whichever skin is equipped. */
 function runLoadingScreen(){
-  document.getElementById('loadingTip').textContent = LOADING_TIPS[(Math.random()*LOADING_TIPS.length)|0];
-  const fill = document.getElementById('loadingBarFill');
+  const cv = document.getElementById('loadingSnake'), g = cv.getContext('2d');
+  const W = 320, H = 96, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const skin = SKINS[usableSkin()] || SKINS[0];
   const duration = 3800 + Math.random()*400;
   const start = performance.now();
+  const R = 11, SPACING = 4, N = 260, U0 = -0.4, U1 = 1.05;   // body radius, gap between body points, path samples, path range
+  const COINS = [0.08, 0.19, 0.3, 0.41, 0.52, 0.63, 0.74, 0.85, 0.94];
+  const xs = new Float32Array(N), ys = new Float32Array(N), cum = new Float32Array(N);
 
   startMenuBg();
+
+  function buildPath(t){ // a travelling wave, so the whole body ripples as it goes
+    for(let i = 0; i < N; i++){
+      const u = U0 + (U1 - U0) * i / (N - 1);
+      xs[i] = 14 + (W - 28) * u;
+      ys[i] = H / 2 + 19 * Math.sin(u * 13 - t * 2.4);
+      cum[i] = i ? cum[i-1] + Math.hypot(xs[i] - xs[i-1], ys[i] - ys[i-1]) : 0;
+    }
+  }
+  const idxAtU = (u)=> Math.round((u - U0) / (U1 - U0) * (N - 1));
+  function at(s){ // the point s pixels along the path
+    let lo = 0, hi = N - 1;
+    s = clamp(s, 0, cum[N-1]);
+    while(hi - lo > 1){ const mid = (lo + hi) >> 1; if(cum[mid] <= s) lo = mid; else hi = mid; }
+    const f = (s - cum[lo]) / Math.max(1e-6, cum[hi] - cum[lo]);
+    return { x: xs[lo] + (xs[hi] - xs[lo]) * f, y: ys[lo] + (ys[hi] - ys[lo]) * f };
+  }
+
+  function draw(pct, now){
+    const t = now / 1000, k = pct * pct * (3 - 2 * pct);
+    buildPath(t);
+    g.clearRect(0, 0, W, H);
+    const s0 = cum[idxAtU(0)], sEnd = cum[idxAtU(1)];
+    const head = s0 + (sEnd - s0) * k;
+    // the coins still ahead of the snake
+    for(const u of COINS){
+      const i = idxAtU(u);
+      if(cum[i] <= head) continue;
+      const pulse = 1 + Math.sin(t * 4 + u * 20) * 0.1, size = 64 * (5.5 * pulse / orbSprites.SMALL_R);
+      g.drawImage(orbSprites.small, xs[i] - size / 2, ys[i] - size / 2, size, size);
+    }
+    // the body: it starts short and gets longer with every coin
+    const len = 30 + 190 * k, count = Math.round(len / SPACING);
+    const pts = [];
+    for(let i = 0; i <= count; i++) pts.push(at(head - i * SPACING));
+    paintBody(g, pts, R, skin, 0, SPACING);
+    // the eyes look the way it is going
+    const hp = pts[0], nx = pts[2], ang = Math.atan2(hp.y - nx.y, hp.x - nx.x);
+    for(const side of [1, -1]){
+      const ex = hp.x + Math.cos(ang + side * 0.75) * R * 0.55, ey = hp.y + Math.sin(ang + side * 0.75) * R * 0.55;
+      g.beginPath(); g.fillStyle = '#f4f4f0'; g.arc(ex, ey, R * 0.38, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.fillStyle = '#141414'; g.arc(ex + Math.cos(ang) * R * 0.14, ey + Math.sin(ang) * R * 0.14, R * 0.2, 0, Math.PI * 2); g.fill();
+    }
+  }
 
   function step(t){
     const elapsed = t - start;
     const pct = clamp(elapsed/duration, 0, 1);
-    fill.style.width = (pct*100).toFixed(1) + '%';
+    draw(pct, t);
     if(pct < 1){ requestAnimationFrame(step); }
     else {
       loadingScreen.classList.add('hidden');
