@@ -472,12 +472,15 @@
     background:rgba(255,255,255,0.05); border:1px solid var(--hairline); transition:color .15s, border-color .15s, transform .15s; }
   .help-btn:hover{ color:var(--gold-bright); border-color:var(--gold-bright); transform:translateY(-2px); }
   .help-btn svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-  .help-box{ max-width:440px; max-height:calc(var(--fh) - 32px); overflow-y:auto; text-align:left; padding:26px 26px 22px; scrollbar-width:thin; }
+  .help-box{ max-width:680px; flex:none; width:calc(var(--fw) - 32px); text-align:left; padding:24px 28px 18px; }
+  .help-grid{ columns:270px 2; column-gap:30px; }
+  .help-grid section{ break-inside:avoid; padding-top:14px; }
+  .sol-modal .sol-box, #deathScreen:not(.hidden) .result-wrap, #cashoutScreen:not(.hidden) .result-wrap{ animation:popIn .4s cubic-bezier(.2,.9,.3,1.25) both; }
+  @keyframes popIn{ from{ opacity:0; translate:0 16px; scale:0.94; } }
   .help-box .sol-title{ text-align:center; margin-bottom:6px; }
-  .help-box h4{ margin:18px 0 5px; font-size:10.5px; letter-spacing:1.8px; text-transform:uppercase; color:var(--gold); font-weight:700; }
+  .help-box h4{ margin:0 0 5px; font-size:10.5px; letter-spacing:1.8px; text-transform:uppercase; color:var(--gold); font-weight:700; }
   .help-box p{ font-size:12.5px; line-height:1.55; color:var(--white-muted); font-weight:500; }
-  .help-box p + p{ margin-top:7px; }
-  .help-box .help-last{ margin-top:18px; padding-top:14px; border-top:1px solid var(--hairline); color:var(--dim); font-size:12px; }
+  .help-box .help-last{ margin-top:16px; text-align:center; padding-top:14px; border-top:1px solid var(--hairline); color:var(--dim); font-size:12px; }
   .sound-btn .cross{ display:none; }
   .sound-btn.muted .waves{ display:none; }
   .sound-btn.muted .cross{ display:block; }
@@ -756,26 +759,25 @@
   <div class="sol-box help-box">
     <button type="button" class="sol-x" data-help-close aria-label="Close">&times;</button>
     <div class="sol-title">How to play</div>
+    <div class="help-grid">
+      <section><h4>The idea</h4>
+      <p>You pay to get in, and your snake starts at a size to match. Eat dots to grow. Bigger means you're worth more. Cash out and you keep it. Die and it's gone.</p></section>
 
-    <h4>The idea</h4>
-    <p>You pay to get in, and your snake starts at a size that matches what you paid. Eat coins to grow. The bigger you get, the more you're worth. Cash out whenever you like and you keep it. Die and it's gone.</p>
+      <section><h4>Moving</h4>
+      <p>Steer with the mouse or your finger. Hold click, space or BOOST to go faster. Boosting burns length and drops it behind you, so it costs real money.</p></section>
 
-    <h4>Moving</h4>
-    <p>Steer with the mouse, or drag a finger on your phone. Hold click, space or BOOST to go faster. Boosting burns some of your length and drops it behind you as coins, so it costs real money. Save it for getting away or cutting someone off.</p>
+      <section><h4>Where the dots come from</h4>
+      <p>No free money here. Dots come from other players: when a snake dies, everything it was worth spills out.</p></section>
 
-    <h4>Where the coins come from</h4>
-    <p>There's no free money on the map. Coins come from other players: when a snake dies, everything it was worth spills out for anyone to grab. Boosting snakes leave a trail too.</p>
+      <section><h4>Dying</h4>
+      <p>Run your head into another snake or the edge of the map and you're out. Your own body can't hurt you. New snakes are safe for a few seconds, unless they boost.</p></section>
 
-    <h4>Dying</h4>
-    <p>Touch another snake's body with your head and you're out. Same for the edge of the map. Your own body can't hurt you. Big snakes turn slower, so a sharp turn is the best way to lose a whale. New snakes can't be hurt for the first few seconds, but boosting ends that early.</p>
+      <section><h4>Cashing out</h4>
+      <p>Hold Cash Out (or C) for <span id="helpHold">5</span> seconds. You can't steer or boost while you hold, and everyone sees your ring fill, so pick a clear stretch. Not allowed in your first <span id="helpMin">10</span> seconds.</p></section>
 
-    <h4>Cashing out</h4>
-    <p>Hold the Cash Out button (or the C key) for <span id="helpHold">5</span> seconds. You have to stay alive the whole time, and a ring fills up around your head that every other player can see, so expect company. While you hold, you can't steer or boost: your snake carries straight on, so pick a clear stretch. You can't cash out in your first <span id="helpMin">10</span> seconds.</p>
-
-    <h4>The money</h4>
-    <p>With a wallet connected you're playing with real SOL. When you cash out, the house takes a fee from your profit only. If you leave at or below your buy-in there's no fee. The exact percentage shows under the buy-in box once you connect.</p>
-    <p>If you close the tab or lose your connection mid-game, you lose your buy-in.</p>
-    <p>Without a wallet you play with practice money that only lives on your device. It isn't worth anything.</p>
+      <section><h4>The money</h4>
+      <p>With a wallet you play with real SOL. The house takes a fee from profit only (the rate shows under the buy-in box). Disconnect mid-game and you lose your buy-in. Without a wallet it's practice money, worth nothing.</p></section>
+    </div>
     <p class="help-last">Only buy in with money you're fine losing.</p>
   </div>
 </div>
@@ -837,8 +839,7 @@ const CFG = {
   CAM_ZOOM_SQRT_K: 0.022,
   CAM_FOLLOW: 9,
   GRID_CELL: 46,
-  DEATH_OUTRO_DURATION: 1.15,
-  DEATH_OUTRO_ZOOM: 0.34,
+  DEATH_OUTRO_DURATION: 2.0,
 };
 
 /* ---------- Skins ----------
@@ -887,6 +888,8 @@ const SKINS = [
       const base = mixHex('#a87408', '#f5c518', qStep(0.5 + 0.5 * Math.sin(i * 0.55), 3));
       return mixHex(base, '#fff7c9', qStep(shine, 5));
     } },
+  // legendary: the flag of Israel, two blue stripes along a white body with the Star of David down the middle
+  { tier:'legendary', flag:'israel', colors:['#f4f6fb'], glow:'#8fb2ff' },
 ];
 /* ============================== SOUND ==============================
    Every sound is made by code (Web Audio), so there are no files to load or license. Browsers only allow audio
@@ -1433,14 +1436,9 @@ function updateCamera(dt){
   const followT = 1 - Math.exp(-CFG.CAM_FOLLOW*dt);
   camera.x += (player.head.x - camera.x) * followT;
   camera.y += (player.head.y - camera.y) * followT;
-  let targetZoom;
-  if(deathOutro.active){
-    targetZoom = CFG.DEATH_OUTRO_ZOOM;
-  } else {
-    targetZoom = clamp(CFG.CAM_ZOOM_MAX - Math.sqrt(player.length)*CFG.CAM_ZOOM_SQRT_K, CFG.CAM_ZOOM_MIN, CFG.CAM_ZOOM_MAX);
-  }
-  const zoomT = deathOutro.active ? Math.min(1, dt*1.6) : Math.min(1, dt*3);
-  camera.zoom += (targetZoom - camera.zoom) * zoomT;
+  if(deathOutro.active) return; // dying does not zoom the view
+  const targetZoom = clamp(CFG.CAM_ZOOM_MAX - Math.sqrt(player.length)*CFG.CAM_ZOOM_SQRT_K, CFG.CAM_ZOOM_MIN, CFG.CAM_ZOOM_MAX);
+  camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt*3);
 }
 function worldToScreen(x,y){
   return { x: (x - camera.x)*camera.zoom + canvas.width/2, y: (y - camera.y)*camera.zoom + canvas.height/2 };
@@ -1581,22 +1579,31 @@ function drawOrbs(){
     ctx.drawImage(dotSprite(o.color || DOT_COLORS[(o.id || 0) % DOT_COLORS.length]), p.x - size/2, p.y - size/2, size, size);
   }
   ctx.globalAlpha = 1;
+  eatenDots = eatenDots.filter(e => now - e.t0 < 150);
+  for(const e of eatenDots){
+    const k = clamp((now - e.t0) / 150, 0, 1), o = e.orb;
+    const p = worldToScreen(o.x + (e.head.x - o.x)*k, o.y + (e.head.y - o.y)*k);
+    const size = DOT_SIZE * clamp(2.2 + 1.9*Math.sqrt(o.value), 3.2, 9.5) * z * (1 - 0.7*k) / DOT_CORE;
+    ctx.drawImage(dotSprite(o.color || DOT_COLORS[(o.id || 0) % DOT_COLORS.length]), p.x - size/2, p.y - size/2, size, size);
+  }
 }
 
 /* A snake that leaves the game does not blink out: its body fades and thins while its dots swell up through it. */
-const GHOST_MS = 900;
+const GHOST_MS = 900, OWN_GHOST_MS = 1500;
 let ghosts = [];
 function drawGhosts(){
   if(!ghosts.length) return;
   const now = performance.now();
-  ghosts = ghosts.filter(gh => now - gh.t0 < GHOST_MS);
+  ghosts = ghosts.filter(gh => now - gh.t0 < gh.ms);
   for(const gh of ghosts){
-    const k = (now - gh.t0) / GHOST_MS, sn = gh.snake;
+    const k = (now - gh.t0) / gh.ms, sn = gh.snake;
     const r = radiusFor(sn) * camera.zoom * (1 - 0.35*k);
     const pts = sn.points.map(q => worldToScreen(q.x, q.y));
     // the body is many overlapping discs, so each one is made fainter than the body as a whole should look
     ctx.globalAlpha = 1 - Math.pow(1 - (1 - k) * 0.97, 0.3);
     paintBody(ctx, pts, r, SKINS[sn.skinIndex] || SKINS[0], sn.colorSeed || 0, CFG.POINT_SPACING * camera.zoom);
+    ctx.globalAlpha = 1 - k;
+    drawEyes(sn, pts[0], r);
   }
   ctx.globalAlpha = 1;
 }
@@ -1639,6 +1646,37 @@ function bodyDisc(color){
   return d;
 }
 
+/* The flag skin's pictures: a white disc with the two stripes (turned to face the way the body runs), and the star. */
+const FLAG_BLUE = '#0038b8';
+let flagPics = null;
+function flagSprites(){
+  if(flagPics) return flagPics;
+  const disc = document.createElement('canvas'); disc.width = disc.height = DISC_SIZE;
+  let g = disc.getContext('2d'); const m = DISC_SIZE / 2;
+  // the shading runs across the body only, so the overlapping discs make one smooth tube with no ribs
+  const halo = g.createRadialGradient(m, m, DISC_R*0.92, m, m, m);
+  halo.addColorStop(0, 'rgba(0,0,0,0.07)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = halo; g.beginPath(); g.arc(m, m, m, 0, Math.PI*2); g.fill();
+  g.save(); g.beginPath(); g.arc(m, m, DISC_R, 0, Math.PI*2); g.clip();
+  g.fillStyle = '#f7f9ff'; g.fillRect(0, 0, DISC_SIZE, DISC_SIZE);
+  g.fillStyle = FLAG_BLUE;
+  for(const side of [-1, 1]) g.fillRect(0, m + side*DISC_R*0.6 - DISC_R*0.13, DISC_SIZE, DISC_R*0.26);
+  const shade = g.createLinearGradient(0, m - DISC_R, 0, m + DISC_R);
+  shade.addColorStop(0, 'rgba(0,0,20,0.34)'); shade.addColorStop(0.22, 'rgba(0,0,20,0.04)'); shade.addColorStop(0.5, 'rgba(0,0,20,0)');
+  shade.addColorStop(0.78, 'rgba(0,0,20,0.04)'); shade.addColorStop(1, 'rgba(0,0,20,0.34)');
+  g.fillStyle = shade; g.fillRect(0, 0, DISC_SIZE, DISC_SIZE);
+  g.restore();
+  const star = document.createElement('canvas'); star.width = star.height = 96;
+  g = star.getContext('2d');
+  g.strokeStyle = FLAG_BLUE; g.lineWidth = 8; g.lineJoin = 'miter';
+  for(const turn of [-Math.PI/2, Math.PI/2]){
+    g.beginPath();
+    for(let i = 0; i < 3; i++){ const a = turn + i * Math.PI*2/3; g[i ? 'lineTo' : 'moveTo'](48 + Math.cos(a)*42, 48 + Math.sin(a)*42); }
+    g.closePath(); g.stroke();
+  }
+  return (flagPics = { disc, star });
+}
+
 /** Stamps the body from tail to head. `unit` is the distance in pixels that counts as one step of a skin's pattern. */
 function paintBody(c, pts, r, skin, seed, unit){
   const step = Math.max(1.2, r * (snakeQuality === 0 ? 0.42 : 0.3)); // wider apart when the screen is crowded
@@ -1664,9 +1702,23 @@ function paintBody(c, pts, r, skin, seed, unit){
   const t = performance.now() / 1000;
   const size = DISC_SIZE * r / DISC_R, half = size / 2;
   const w = c.canvas.width, h = c.canvas.height;
+  const flag = skin.flag ? flagSprites() : null;
+  // where the stars sit, as distances from the head; a star goes on once the body has been stamped well past it
+  const stars = [];
+  if(flag) for(let d = r * 3; d < travelled - r; d += r * 4.2) stars.push(d);
   for(let k = spots.length - 3; k >= 0; k -= 3){
     const x = spots[k], y = spots[k+1];
+    while(stars.length && spots[k+2] <= stars[stars.length-1] - r * 1.5){
+      const j = Math.min(spots.length/3 - 1, Math.round(stars.pop() / step)) * 3, sr = r * 0.46;
+      c.drawImage(flag.star, spots[j] - sr, spots[j+1] - sr, sr * 2, sr * 2);
+    }
     if(x < -half || y < -half || x > w + half || y > h + half) continue;
+    if(flag){
+      const a = k >= 3 ? k - 3 : k, b = k >= 3 ? k : Math.min(k + 3, spots.length - 3);
+      c.save(); c.translate(x, y); c.rotate(Math.atan2(spots[a+1] - spots[b+1], spots[a] - spots[b]));
+      c.drawImage(flag.disc, -half, -half, size, size); c.restore();
+      continue;
+    }
     const idx = Math.floor(spots[k+2] / unit);
     let color;
     if(skin.colorAt) color = skin.colorAt(idx, total, t);
@@ -1742,6 +1794,27 @@ function drawSnake(snake){
 /* How much shading each snake gets this frame: fewer passes when many snakes are on screen (set in draw()). */
 let snakeQuality = 2;
 
+function drawEyes(snake, hp, r){
+  const lookRaw = snake.isPlayer ? (snake.cursorAngle !== undefined ? snake.cursorAngle : snake.targetAngle) : snake.targetAngle;
+  const lookAngle = snake.angle + clamp(normAngle(lookRaw - snake.angle), -0.65, 0.65);
+
+  const socketSpread = 0.75;
+  const eyeR = Math.max(2, r*0.38);
+  const pupilR = Math.max(1.1, r*0.21);
+  const pupilRange = eyeR - pupilR;
+
+  for(const side of [1,-1]){
+    const socketAngle = snake.angle + side*socketSpread;
+    const sx = hp.x + Math.cos(socketAngle)*r*0.55;
+    const sy = hp.y + Math.sin(socketAngle)*r*0.55;
+    ctx.beginPath(); ctx.fillStyle = '#f4f4f0'; ctx.arc(sx, sy, eyeR, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(0.5, r*0.05); ctx.stroke();
+    const px = sx + Math.cos(lookAngle)*pupilRange*0.6;
+    const py = sy + Math.sin(lookAngle)*pupilRange*0.6;
+    ctx.beginPath(); ctx.fillStyle = '#141414'; ctx.arc(px, py, pupilR, 0, Math.PI*2); ctx.fill();
+  }
+}
+
 function drawSnakeBody(snake){
   const pts = snake.points;
   if(pts.length<2) return;
@@ -1785,24 +1858,7 @@ function drawSnakeBody(snake){
   drawSkinExtras(ctx, screenPts, r, skin);
   ctx.restore();
 
-  const lookRaw = snake.isPlayer ? (snake.cursorAngle !== undefined ? snake.cursorAngle : snake.targetAngle) : snake.targetAngle;
-  const lookAngle = snake.angle + clamp(normAngle(lookRaw - snake.angle), -0.65, 0.65);
-
-  const socketSpread = 0.75;
-  const eyeR = Math.max(2, r*0.38);
-  const pupilR = Math.max(1.1, r*0.21);
-  const pupilRange = eyeR - pupilR;
-
-  for(const side of [1,-1]){
-    const socketAngle = snake.angle + side*socketSpread;
-    const sx = hp.x + Math.cos(socketAngle)*r*0.55;
-    const sy = hp.y + Math.sin(socketAngle)*r*0.55;
-    ctx.beginPath(); ctx.fillStyle = '#f4f4f0'; ctx.arc(sx, sy, eyeR, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(0.5, r*0.05); ctx.stroke();
-    const px = sx + Math.cos(lookAngle)*pupilRange*0.6;
-    const py = sy + Math.sin(lookAngle)*pupilRange*0.6;
-    ctx.beginPath(); ctx.fillStyle = '#141414'; ctx.arc(px, py, pupilR, 0, Math.PI*2); ctx.fill();
-  }
+  drawEyes(snake, hp, r);
 
   if(r>4){
     ctx.font = "700 12px 'Exo 2', sans-serif";
@@ -1844,11 +1900,6 @@ function draw(){
   snakeQuality = visible.length > 35 ? 0 : visible.length > 20 ? 1 : 2;
   visible.sort((a,b)=> radiusFor(a)-radiusFor(b));
   for(const s of visible) drawSnake(s);
-  // After you die the server removes you at once. Your snake stays drawn where it stopped (at the edge of what it hit)
-  // while the screen fades out, instead of vanishing and looking as if you had gone through the other snake.
-  if(deathOutro.active && player && player.alive && !world.snakes.includes(player)){
-    ctx.save(); ctx.globalAlpha = clamp(1 - Math.max(0, deathOutro.t - 0.35) / 0.8, 0, 1); drawSnake(player); ctx.restore();
-  }
   drawParticles();
   drawMinimap();
 }
@@ -2086,6 +2137,7 @@ let ws = null;
 let netYouId = null;
 let netSnakes = new Map(); // id -> render-snake object, same shape drawSnake()/HUD already expect
 let netOrbs = [];          // the orbs from the latest snapshot, already in the shape the drawing wants
+let eatenDots = [];
 let netOrbMap = new Map(); // id -> orb, so a dot keeps its place, colour and fade from one snapshot to the next
 let netRttMs = 0;         // round trip to the server, smoothed; used to draw snakes where the server has them now
 let netPingTimer = null;
@@ -2131,7 +2183,6 @@ function connectAndJoin(name, buyin, skinIndex){
           if(Number.isFinite(msg.cfg.CASHOUT_HOLD_SEC)) CASH_HOLD_MS = msg.cfg.CASHOUT_HOLD_SEC * 1000;
           if(Number.isFinite(msg.cfg.MIN_PLAY_SEC)) MIN_PLAY_MS = msg.cfg.MIN_PLAY_SEC * 1000;
         }
-        worldFrozen = false;
         spawnedAt = performance.now();
         mySfx.len = null; mySfx.prot = false;
         netRttMs = 0; clearInterval(netPingTimer);
@@ -2157,7 +2208,7 @@ function netDisconnect(){
   if(ws){ try{ ws.close(); }catch(e){} ws = null; }
   netYouId = null;
   netSnakes.clear();
-  netOrbs = []; netOrbMap = new Map(); ghosts = [];
+  netOrbs = []; netOrbMap = new Map(); ghosts = []; eatenDots = [];
 }
 
 function handleNetMessage(msg){
@@ -2194,7 +2245,7 @@ function applyBody(msg){
 function applySnapshot(msg){
   if(Array.isArray(msg.o)){
     const o = msg.o, list = [], map = new Map(), born = performance.now();
-    ghosts = ghosts.filter(gh => born - gh.t0 < GHOST_MS);
+    ghosts = ghosts.filter(gh => born - gh.t0 < gh.ms);
     for(let i = 0; i + 3 < o.length; i += 4){
       const x = o[i], y = o[i+1], id = o[i+3];
       let orb = netOrbMap.get(id);
@@ -2206,6 +2257,13 @@ function applySnapshot(msg){
       }
       orb.tx = x; orb.ty = y; orb.value = o[i+2]; orb.gone = false;
       list.push(orb); map.set(id, orb);
+    }
+    for(const [id, old] of netOrbMap){ // dots that have just been eaten slide into the mouth that took them
+      if(map.has(id)) continue;
+      for(const sn of netSnakes.values()){
+        const reach = radiusFor(sn) + 60;
+        if(dist2(old.x, old.y, sn.head.x, sn.head.y) < reach*reach){ eatenDots.push({ orb: old, head: sn.head, t0: born }); break; }
+      }
     }
     netOrbs = list; netOrbMap = map;
   }
@@ -2235,7 +2293,7 @@ function applySnapshot(msg){
     }
     rs.netX = x; rs.netY = y; rs.netAngle = angle;
     rs.snapAt = snapAt; rs.speed = CFG.NORMAL_SPEED * (boosting ? CFG.BOOST_MULT : 1);
-    rs.length = length; rs.boosting = boosting;
+    rs.netLength = length; rs.boosting = boosting; // the drawn length eases towards this, so growing is smooth
     rs.prot = prot; // spawn protection: shown as a pulsing shield
     rs.co = co;     // 0-100: how far through holding to cash out; drawn as a ring around the head for everyone to see
     if(id === netYouId){
@@ -2247,7 +2305,7 @@ function applySnapshot(msg){
   }  for(const id of Array.from(netSnakes.keys())){
     if(seen.has(id)) continue;
     const gone = netSnakes.get(id);
-    if(id !== netYouId && gone.points.length > 1) ghosts.push({ snake: gone, t0: snapAt });
+    if(id !== netYouId && gone.points.length > 1) ghosts.push({ snake: gone, t0: snapAt, ms: GHOST_MS });
     netSnakes.delete(id);
   }
 }
@@ -2289,9 +2347,7 @@ function resamplePath(raw, spacing, count){
   return out;
 }
 
-let worldFrozen = false; // after you die everything stays exactly as it was at the moment of the hit, while the screen fades
 function netInterpolate(dt, snapAhead){
-  if(worldFrozen) return;
   const posT = snapAhead !== undefined ? 1 : 1 - Math.exp(-22 * dt);  // frame-rate independent easing
   const angT = snapAhead !== undefined ? 1 : 1 - Math.exp(-14 * dt);
   // The server has moved on since each snapshot was made: by the time since it arrived, plus half the round trip (the
@@ -2301,6 +2357,7 @@ function netInterpolate(dt, snapAhead){
 
   for(const rs of netSnakes.values()){
     if(rs.frozen) continue; // dead: stays exactly where it hit
+    if(rs.netLength) rs.length += (rs.netLength - rs.length) * (1 - Math.exp(-7 * dt));
     const ahead = snapAhead !== undefined ? snapAhead : Math.min(0.35, (now - rs.snapAt) / 1000 + oneWay);
     const tx = rs.netX + Math.cos(rs.netAngle) * rs.speed * ahead, ty = rs.netY + Math.sin(rs.netAngle) * rs.speed * ahead;
     const dx = tx - rs.head.x, dy = ty - rs.head.y;
@@ -2358,7 +2415,6 @@ function netInterpolate(dt, snapAhead){
 /* Dots ease to where the server last had them. Between snapshots the page also runs the server's own pull rule, so a
    dot near a head glides into the mouth instead of hopping. Only the drawing: eating is decided by the server. */
 function moveOrbs(dt){
-  if(worldFrozen) return;
   const ease = 1 - Math.exp(-16 * dt);
   const heads = [];
   for(const s of netSnakes.values()){
@@ -2419,9 +2475,10 @@ function netUpdate(dt){
   }
 
   if(deathOutro.active){
-    deathOutro.t += dt;
+    deathOutro.t = (performance.now() - deathOutro.at) / 1000; // real time, so a slow device does not stretch it
     const p = clamp(deathOutro.t / CFG.DEATH_OUTRO_DURATION, 0, 1);
-    deathVeil.style.opacity = String(easeOutCubic(p) * 0.94);
+    // the screen stays clear while you watch yourself turn into dots, then darkens
+    deathVeil.style.opacity = String(easeOutCubic(clamp((p - 0.55) / 0.45, 0, 1)) * 0.94);
     if(p >= 1){
       deathOutro.active = false;
       finalizeNetDeathScreen();
@@ -2455,11 +2512,15 @@ function handleNetDeath(msg){
     if(pts.length >= 2) player.points = pts;
     player.frozen = true;
   }
-  // Everyone else is placed where the server had them in the tick of the hit (the last update plus one tick) and then held,
-  // so what you see touching on the fade is exactly what touched. (Otherwise the snake you hit carries on and slides over you.)
+  // Everyone else is placed where the server had them in the tick of the hit, then carries on moving.
   netInterpolate(0.001, Number.isFinite(msg.ahead) ? msg.ahead : 1 / (CFG.TICK_RATE || 30));
-  worldFrozen = true;
+  if(player){ // your snake leaves the map and fades where it stopped, as its dots appear
+    if(player.netLength) player.length = player.netLength;
+    netSnakes.delete(netYouId);
+    ghosts.push({ snake: player, t0: performance.now(), ms: OWN_GHOST_MS });
+  }
   pendingDeath = msg;
+  deathOutro.at = performance.now();
   deathOutro.active = true;
   deathOutro.t = 0;
 }
@@ -3245,7 +3306,15 @@ function solInit(){
     document.getElementById('helpHold').textContent = Math.round(CASH_HOLD_MS / 1000);
     document.getElementById('helpMin').textContent = Math.round(MIN_PLAY_MS / 1000);
     helpModal.classList.remove('hidden');
+    fitHelp();
   });
+  function fitHelp(){ // shrink the whole window to the screen rather than give it a scroll bar
+    if(helpModal.classList.contains('hidden')) return;
+    const box = helpModal.querySelector('.help-box');
+    const k = Math.min(1, (helpModal.clientHeight - 20) / box.offsetHeight);
+    box.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+  }
+  window.addEventListener('resize', fitHelp);
   helpModal.addEventListener('click', (e)=>{ if(e.target === helpModal || e.target.hasAttribute('data-help-close')) helpModal.classList.add('hidden'); });
   window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') helpModal.classList.add('hidden'); });
 

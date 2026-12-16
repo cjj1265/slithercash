@@ -770,6 +770,7 @@ function drainEvents(world) {
       evt.data.ahead = (world.tickCount - world.lastSnapTick) / CFG.TICK_RATE;
       session.conn.send({ t: 'death', ...evt.data });
       session.playerId = null;
+      session.watchUntil = Date.now() + 2500; // keep the map moving on their screen while their snake fades into dots
       session.idleSince = Date.now();
     } else if (evt.type === 'cashout_result') {
       session.conn.send({ t: 'cashout_result', ...evt.data });
@@ -797,7 +798,7 @@ function broadcastSnapshot(world) {
   const elapsed = Math.round(world.elapsed * 1000) / 1000;
   const orbsDue = world.tickCount % 4 === 0;        // the nearby orbs go out about 7 times a second, not 15
   for (const session of sessions.values()) {
-    if (!session.playerId || session.world !== world) continue; // un-joined sockets, and the other world's players, get nothing
+    if ((!session.playerId && !(session.watchUntil > Date.now())) || session.world !== world) continue; // un-joined sockets, and the other world's players, get nothing
     const me = world.snakes.get(session.playerId);
     if (me) session.view = { x: me.head.x, y: me.head.y }; // after a death the last view is kept
     const v = session.view || { x: 0, y: 0 };
