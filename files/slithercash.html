@@ -770,7 +770,7 @@
     <p>Touch another snake's body with your head and you're out. Same for the edge of the map. Your own body can't hurt you. Big snakes turn slower, so a sharp turn is the best way to lose a whale. New snakes can't be hurt for the first few seconds, but boosting ends that early.</p>
 
     <h4>Cashing out</h4>
-    <p>Hold the Cash Out button (or the C key) for <span id="helpHold">5</span> seconds. You have to stay alive the whole time, and a ring fills up around your head that every other player can see, so expect company. You can't cash out in your first <span id="helpMin">10</span> seconds.</p>
+    <p>Hold the Cash Out button (or the C key) for <span id="helpHold">5</span> seconds. You have to stay alive the whole time, and a ring fills up around your head that every other player can see, so expect company. While you hold, you can't steer or boost: your snake carries straight on, so pick a clear stretch. You can't cash out in your first <span id="helpMin">10</span> seconds.</p>
 
     <h4>The money</h4>
     <p>With a wallet connected you're playing with real SOL. When you cash out, the house takes a fee from your profit only. If you leave at or below your buy-in there's no fee. The exact percentage shows under the buy-in box once you connect.</p>
@@ -1545,46 +1545,60 @@ function drawBackground(){
   ctx.stroke();
 }
 
-/* Orbs are drawn once into two small pictures and then stamped: building a gradient (and, for the cash bundles, a
-   glow) for every orb every frame was one of the slowest things on a busy map. */
-const orbSprites = (function(){
-  function make(size, draw){ const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); return c; }
-  const SMALL_R = 19, BUNDLE_R = 25;   // the orb radius, and the bundle's "rad" (its width is 1.9 x that), in the picture's pixels
-  const small = make(64, (g, m)=>{
-    g.beginPath(); g.fillStyle = 'rgba(0,0,0,0.28)'; g.ellipse(m + SMALL_R*0.15, m + SMALL_R*0.45, SMALL_R*0.85, SMALL_R*0.4, 0, 0, Math.PI*2); g.fill();
-    const gr = g.createRadialGradient(m - SMALL_R*0.35, m - SMALL_R*0.35, SMALL_R*0.1, m, m, SMALL_R);
-    gr.addColorStop(0, '#ffedb0'); gr.addColorStop(0.55, '#f0c24a'); gr.addColorStop(1, '#8a6316');
-    g.beginPath(); g.fillStyle = gr; g.arc(m, m, SMALL_R, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.strokeStyle = 'rgba(0,0,0,0.32)'; g.lineWidth = 2; g.arc(m, m, SMALL_R, 0, Math.PI*2); g.stroke();
-  });
-  const bundle = make(112, (g, m)=>{
-    const rad = BUNDLE_R, w = rad*1.9, h = rad*1.3, rr = Math.min(6, h*0.35);
-    g.beginPath(); g.fillStyle = 'rgba(0,0,0,0.28)'; g.ellipse(m + rad*0.15, m + rad*0.45, rad*0.85, rad*0.4, 0, 0, Math.PI*2); g.fill();
-    g.save(); g.shadowColor = 'rgba(240,194,74,0.7)'; g.shadowBlur = 14;
-    const gr = g.createLinearGradient(m - w/2, m - h/2, m + w/2, m + h/2);
-    gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.5, '#f0c24a'); gr.addColorStop(1, '#a97c22');
-    g.beginPath(); g.moveTo(m - w/2 + rr, m - h/2);
-    g.arcTo(m + w/2, m - h/2, m + w/2, m + h/2, rr); g.arcTo(m + w/2, m + h/2, m - w/2, m + h/2, rr);
-    g.arcTo(m - w/2, m + h/2, m - w/2, m - h/2, rr); g.arcTo(m - w/2, m - h/2, m + w/2, m - h/2, rr);
-    g.closePath(); g.fillStyle = gr; g.fill(); g.restore();
-    g.strokeStyle = 'rgba(36,26,8,0.4)'; g.lineWidth = 1.5; g.stroke();
-  });
-  return { small, bundle, SMALL_R, BUNDLE_R };
-})();
+/* Dots are glowing points of colour. Each colour is drawn once into a small picture (a soft halo round a bright core)
+   and then stamped, so a busy map stays cheap. A dot's size follows what it is worth. */
+const DOT_COLORS = ['#7dff7a', '#9fb4ff', '#ffe45c', '#d58bff', '#ffa14f', '#ff72c8', '#5fe8ff', '#ff6b6b'];
+const DOT_CORE = 14, DOT_SIZE = 96;   // the core radius and the picture size, in the picture's pixels
+const dotCache = new Map();
+function dotSprite(color){
+  let d = dotCache.get(color);
+  if(d) return d;
+  if(dotCache.size > 60) dotCache.clear();
+  d = document.createElement('canvas'); d.width = d.height = DOT_SIZE;
+  const g = d.getContext('2d'), m = DOT_SIZE / 2;
+  const halo = g.createRadialGradient(m, m, DOT_CORE * 0.6, m, m, m);
+  halo.addColorStop(0, color + '80'); halo.addColorStop(0.35, color + '2e'); halo.addColorStop(1, color + '00');
+  g.fillStyle = halo; g.fillRect(0, 0, DOT_SIZE, DOT_SIZE);
+  const core = g.createRadialGradient(m - DOT_CORE * 0.2, m - DOT_CORE * 0.2, 0, m, m, DOT_CORE);
+  core.addColorStop(0, '#ffffff'); core.addColorStop(0.45, mixHex(color, '#ffffff', 0.45)); core.addColorStop(1, color);
+  g.fillStyle = core; g.beginPath(); g.arc(m, m, DOT_CORE, 0, Math.PI * 2); g.fill();
+  dotCache.set(color, d);
+  return d;
+}
 
 function drawOrbs(){
   const half = Math.max(canvas.width,canvas.height)/camera.zoom;
-  const t = world.elapsed, z = camera.zoom, S = orbSprites;
+  const t = world.elapsed, z = camera.zoom, now = performance.now();
   for(const o of world.orbs){
-    if(Math.abs(o.x-camera.x) > half || Math.abs(o.y-camera.y) > half) continue;
-    const p = worldToScreen(o.x,o.y);
-    if(p.x<-30||p.x>canvas.width+30||p.y<-30||p.y>canvas.height+30) continue;
-    const big = o.value>1;
-    const pulse = 1 + Math.sin(t*(big?3:4) + o.phase)*(big?0.16:0.08);
-    const rad = (big ? 7 : 4.5) * z * pulse;
-    if(big){ const k = rad / S.BUNDLE_R, size = 112 * k; ctx.drawImage(S.bundle, p.x - size/2, p.y - size/2, size, size); }
-    else { const k = rad / S.SMALL_R, size = 64 * k; ctx.drawImage(S.small, p.x - size/2, p.y - size/2, size, size); }
+    if(o.gone || Math.abs(o.x-camera.x) > half || Math.abs(o.y-camera.y) > half) continue;
+    const p = worldToScreen(o.x + Math.sin(t*1.7 + o.phase)*1.2, o.y + Math.cos(t*1.3 + o.phase)*1.2);
+    if(p.x<-40||p.x>canvas.width+40||p.y<-40||p.y>canvas.height+40) continue;
+    const fade = o.born ? clamp((now - o.born) / 550, 0, 1) : 1;   // a new dot swells into view
+    const pulse = 1 + Math.sin(t*3.2 + o.phase)*0.1;
+    const rad = clamp(2.2 + 1.9*Math.sqrt(o.value), 3.2, 9.5) * z * pulse * (0.4 + 0.6*fade);
+    const size = DOT_SIZE * rad / DOT_CORE;
+    ctx.globalAlpha = fade;
+    ctx.drawImage(dotSprite(o.color || DOT_COLORS[(o.id || 0) % DOT_COLORS.length]), p.x - size/2, p.y - size/2, size, size);
   }
+  ctx.globalAlpha = 1;
+}
+
+/* A snake that leaves the game does not blink out: its body fades and thins while its dots swell up through it. */
+const GHOST_MS = 900;
+let ghosts = [];
+function drawGhosts(){
+  if(!ghosts.length) return;
+  const now = performance.now();
+  ghosts = ghosts.filter(gh => now - gh.t0 < GHOST_MS);
+  for(const gh of ghosts){
+    const k = (now - gh.t0) / GHOST_MS, sn = gh.snake;
+    const r = radiusFor(sn) * camera.zoom * (1 - 0.35*k);
+    const pts = sn.points.map(q => worldToScreen(q.x, q.y));
+    // the body is many overlapping discs, so each one is made fainter than the body as a whole should look
+    ctx.globalAlpha = 1 - Math.pow(1 - (1 - k) * 0.97, 0.3);
+    paintBody(ctx, pts, r, SKINS[sn.skinIndex] || SKINS[0], sn.colorSeed || 0, CFG.POINT_SPACING * camera.zoom);
+  }
+  ctx.globalAlpha = 1;
 }
 function drawSmoothPath(pctx, pts){
   const L = pts.length;
@@ -1664,17 +1678,11 @@ function paintBody(c, pts, r, skin, seed, unit){
   }
 }
 
-/* A soft glow around an animated skin, and little twinkling stars on the legendary ones. */
+/* Little twinkling stars on the legendary skins. (A snake only glows while it is boosting.) */
 function drawSkinExtras(c, pts, r, skin){
-  if(r <= 3 || !(skin.aura || skin.sparkle)) return;
+  if(r <= 3 || !skin.sparkle) return;
   const t = performance.now() / 1000;
-  if(skin.aura){
-    c.save();
-    c.globalAlpha = 0.12 + 0.05 * Math.sin(t * 3.2); c.lineJoin = 'round'; c.lineCap = 'round';
-    c.beginPath(); drawSmoothPath(c, pts); c.strokeStyle = skin.glow; c.lineWidth = r * 2.7; c.stroke(); // a wide faint stroke: no blur filter
-    c.restore();
-  }
-  if(skin.sparkle && pts.length > 4 && r > 4){
+  if(pts.length > 4 && r > 4){
     c.save(); c.strokeStyle = skin.sparkle; c.fillStyle = skin.sparkle; c.lineCap = 'round';
     for(let k = 0; k < 4; k++){
       const cyc = t * 1.3 + k * 0.29, ph = cyc - Math.floor(cyc);            // each star lives about 0.75 seconds
@@ -1821,6 +1829,7 @@ function drawParticles(){
 
 function draw(){
   drawBackground();
+  drawGhosts();
   drawOrbs();
   // Only the snakes that can be on screen are drawn, and the shading per snake drops as their number goes up.
   const hw = canvas.width / (2 * camera.zoom), hh = canvas.height / (2 * camera.zoom);
@@ -2077,6 +2086,7 @@ let ws = null;
 let netYouId = null;
 let netSnakes = new Map(); // id -> render-snake object, same shape drawSnake()/HUD already expect
 let netOrbs = [];          // the orbs from the latest snapshot, already in the shape the drawing wants
+let netOrbMap = new Map(); // id -> orb, so a dot keeps its place, colour and fade from one snapshot to the next
 let netRttMs = 0;         // round trip to the server, smoothed; used to draw snakes where the server has them now
 let netPingTimer = null;
 let playerBestRank = 999;
@@ -2147,6 +2157,7 @@ function netDisconnect(){
   if(ws){ try{ ws.close(); }catch(e){} ws = null; }
   netYouId = null;
   netSnakes.clear();
+  netOrbs = []; netOrbMap = new Map(); ghosts = [];
 }
 
 function handleNetMessage(msg){
@@ -2178,13 +2189,25 @@ function applyBody(msg){
 }
 
 /* A snapshot: msg.s is one short row per snake [id, x, y, angle, length, flags, cashOutPercent?] (flags: 1 boosting, 2 protected);
-   msg.o, when present, is every orb near you as a flat list [x, y, value, ...]. The server sends orbs less often than snakes, so
+   msg.o, when present, is every orb near you as a flat list [x, y, value, id, ...]. The server sends orbs less often than snakes, so
    when msg.o is missing the orbs from the last one stay. */
 function applySnapshot(msg){
   if(Array.isArray(msg.o)){
-    const o = msg.o, list = new Array(Math.floor(o.length / 3));
-    for(let i = 0, k = 0; i + 2 < o.length; i += 3, k++) list[k] = { x:o[i], y:o[i+1], value:o[i+2], phase:(o[i]*0.13+o[i+1]*0.07) % (Math.PI*2) };
-    netOrbs = list;
+    const o = msg.o, list = [], map = new Map(), born = performance.now();
+    ghosts = ghosts.filter(gh => born - gh.t0 < GHOST_MS);
+    for(let i = 0; i + 3 < o.length; i += 4){
+      const x = o[i], y = o[i+1], id = o[i+3];
+      let orb = netOrbMap.get(id);
+      if(!orb){
+        orb = { id, x, y, tx:x, ty:y, born, phase: (id * 2.39996) % (Math.PI*2), color: null };
+        for(const gh of ghosts){ // dots spilled by a snake that just died take its colour
+          if(gh.snake.points.some((q, n) => n % 3 === 0 && dist2(x, y, q.x, q.y) < 576)){ orb.color = gh.snake.colors[id % gh.snake.colors.length]; break; }
+        }
+      }
+      orb.tx = x; orb.ty = y; orb.value = o[i+2]; orb.gone = false;
+      list.push(orb); map.set(id, orb);
+    }
+    netOrbs = list; netOrbMap = map;
   }
   const snapAt = performance.now();
   const seen = new Set();
@@ -2222,7 +2245,10 @@ function applySnapshot(msg){
       mySfx.len = length; mySfx.prot = prot;
     }
   }  for(const id of Array.from(netSnakes.keys())){
-    if(!seen.has(id)) netSnakes.delete(id);
+    if(seen.has(id)) continue;
+    const gone = netSnakes.get(id);
+    if(id !== netYouId && gone.points.length > 1) ghosts.push({ snake: gone, t0: snapAt });
+    netSnakes.delete(id);
   }
 }
 
@@ -2329,6 +2355,30 @@ function netInterpolate(dt, snapAhead){
   }
 }
 
+/* Dots ease to where the server last had them. Between snapshots the page also runs the server's own pull rule, so a
+   dot near a head glides into the mouth instead of hopping. Only the drawing: eating is decided by the server. */
+function moveOrbs(dt){
+  if(worldFrozen) return;
+  const ease = 1 - Math.exp(-16 * dt);
+  const heads = [];
+  for(const s of netSnakes.values()){
+    const mouth = radiusFor(s) + 5;
+    heads.push({ x: s.head.x, y: s.head.y, hx: Math.cos(s.angle), hy: Math.sin(s.angle), mouth2: mouth*mouth, pull2: (mouth+42)*(mouth+42) });
+  }
+  for(const o of netOrbs){
+    for(const h of heads){
+      const dx = h.x - o.tx, dy = h.y - o.ty;
+      if(dx > 90 || dx < -90 || dy > 90 || dy < -90) continue;
+      const d2 = dx*dx + dy*dy;
+      if(d2 >= h.pull2 || dx*h.hx + dy*h.hy > 0) continue;
+      const d = Math.sqrt(d2) || 1, move = Math.min(d, 430 * dt);
+      o.tx += dx/d*move; o.ty += dy/d*move;
+      break;
+    }
+    o.x += (o.tx - o.x) * ease; o.y += (o.ty - o.y) * ease;
+  }
+}
+
 function updateNetRankTracking(){
   if(!player) return;
   const alive = Array.from(netSnakes.values()).sort((a,b)=>b.length-a.length);
@@ -2349,15 +2399,17 @@ function sendInputThrottled(angle, boostingFlag){
 function netUpdate(dt){
   world.elapsed += dt;
   netInterpolate(dt);
+  moveOrbs(dt);
   world.orbs = netOrbs;
   world.snakes = Array.from(netSnakes.values());
   if(netYouId) player = netSnakes.get(netYouId) || player;
 
   if(player && !deathOutro.active){
     const rawCursorAngle = Math.atan2(mouseScreen.y - canvas.height/2, mouseScreen.x - canvas.width/2);
-    player.targetAngle = rawCursorAngle;
-    player.cursorAngle = rawCursorAngle;
-    player.boosting = boosting || spaceDown;
+    const locked = player.co > 0; // holding to cash out: no steering, no boost (the server enforces it)
+    player.targetAngle = locked ? player.angle : rawCursorAngle;
+    player.cursorAngle = player.targetAngle;
+    player.boosting = !locked && (boosting || spaceDown);
     sendInputThrottled(rawCursorAngle, player.boosting);
   }
 

@@ -150,7 +150,7 @@ console.log('\n== the cash-out ring and the short update rows ==');
   const flat = w.orbsNearFlat(0, 0, 4000);
   w._dropOrb({ x: 10, y: 20, value: 0.5 }); w._buildOrbGrid();
   const f2 = w.orbsNearFlat(0, 0, 100);
-  check('orbs go out as a flat [x, y, value] list', f2.length % 3 === 0 && f2.includes(10) && f2.includes(20) && f2.includes(0.5) && Array.isArray(flat), f2);
+  check('orbs go out as a flat [x, y, value, id] list', f2.length % 4 === 0 && f2.includes(10) && f2.includes(20) && f2.includes(0.5) && Array.isArray(flat), f2);
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

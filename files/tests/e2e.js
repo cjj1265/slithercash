@@ -134,7 +134,7 @@ function wsOpen(walletId, buyin, name, skinIndex) {
       if (m.t === 'body') { state.info[m.id] = m; return; } // name, skin and body, sent once per snake
       if (m.t === 'snapshot') { // the server sends short rows; the checks below read them as the older object form
         m.snakes = (m.s || []).map((r) => ({ id: r[0], x: r[1], y: r[2], angle: r[3], length: r[4], boosting: !!(r[5] & 1), prot: (r[5] & 2) ? 1 : 0, co: r[6] || 0, name: (state.info[r[0]] || {}).name, skinIndex: (state.info[r[0]] || {}).skinIndex }));
-        if (Array.isArray(m.o)) { state.orbs = []; for (let i = 0; i + 2 < m.o.length; i += 3) state.orbs.push({ x: m.o[i], y: m.o[i + 1], v: m.o[i + 2] }); } // orbs come less often than snakes: keep the last list
+        if (Array.isArray(m.o)) { state.orbs = []; for (let i = 0; i + 3 < m.o.length; i += 4) state.orbs.push({ x: m.o[i], y: m.o[i + 1], v: m.o[i + 2] }); } // orbs come less often than snakes: keep the last list
         m.orbs = state.orbs || [];
         state.snaps.push(m); return;
       }
