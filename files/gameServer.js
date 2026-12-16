@@ -55,6 +55,11 @@ const CFG = {
 
 const SKIN_COUNT = 9; // must match client's SKINS.length (and SKIN_TIERS in solanaWallet.js)
 const BOOST_BURN = 1.4; // length a snake burns per boost tick
+// Orbs just ahead of a head drift into its mouth. Where an orb is changes; what it is worth never does.
+const PULL_REACH = 42;        // how far beyond the mouth the pull reaches
+const PULL_SPEED = 430;       // units per second: faster than a boosting snake, so a pulled orb arrives
+const OWN_ORB_WAIT = 1.2;     // seconds before a boosting snake can pull back what it just dropped (boosting must cost something)
+let orbCounter = 0;
 
 function rand(a, b) { return a + Math.random() * (b - a); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -91,7 +96,7 @@ function spawnOrb(x, y, value, radius) {
     const a = Math.random() * Math.PI * 2;
     px = Math.cos(a) * r; py = Math.sin(a) * r;
   } else { px = x; py = y; }
-  return { x: px, y: py, value: value || (Math.random() < 0.12 ? 3 : 1) };
+  return { x: px, y: py, value: value || (Math.random() < 0.12 ? 3 : 1), id: (orbCounter = (orbCounter + 1) % 1000000) };
 }
 
 let idCounter = 1;
@@ -263,6 +268,9 @@ class GameWorld {
   }
 
   _updateMotion(snake, dt) {
+    // Holding to cash out locks the controls: the snake carries straight on, with no steering and no boost. It keeps
+    // moving on purpose, because a snake that stood still could not be killed at all.
+    if (snake.cashoutHold !== undefined && snake.cashoutHold !== null) { snake.targetAngle = snake.angle; snake.boosting = false; }
     const radius = radiusFor(snake);
     const maxTurn = CFG.TURN_RATE_BASE / (1 + radius * 0.045);
     const diff = normAngle(snake.targetAngle - snake.angle);
@@ -300,7 +308,9 @@ class GameWorld {
         // The orb is worth exactly the length that was burned (an orb of value v adds
         // GROW_PER_ORB * v length), so boosting moves value around but never creates it.
         const tail = snake.points[snake.points.length - 1] || snake.head;
-        this._dropOrb(spawnOrb(tail.x + rand(-4, 4), tail.y + rand(-4, 4), BOOST_BURN / CFG.GROW_PER_ORB));
+        const dropped = spawnOrb(tail.x + rand(-4, 4), tail.y + rand(-4, 4), BOOST_BURN / CFG.GROW_PER_ORB);
+        dropped.by = snake.id; dropped.ownAfter = this.elapsed + OWN_ORB_WAIT;
+        this._dropOrb(dropped);
       }
     }
   }
@@ -459,20 +469,27 @@ class GameWorld {
     }
   }
 
-  /** Eats the orbs touching the head. Only the squares around the head are looked at, and an eaten orb is marked and swept out at the end of the tick. */
-  _checkOrbEating(snake) {
-    const r = radiusFor(snake) + 5, C = CFG.ORB_CELL;
-    const cx = Math.floor(snake.head.x / C), cy = Math.floor(snake.head.y / C), reach = Math.ceil(r / C);
+  /** Eats the orbs touching the head and draws in the ones just ahead of it. Only the squares around the head are looked at,
+   *  and an eaten orb is marked and swept out at the end of the tick. */
+  _checkOrbEating(snake, dt) {
+    const r = radiusFor(snake) + 5, C = CFG.ORB_CELL, pull = r + PULL_REACH;
+    const cx = Math.floor(snake.head.x / C), cy = Math.floor(snake.head.y / C), reach = Math.ceil(pull / C);
+    const hx = Math.cos(snake.angle), hy = Math.sin(snake.angle);
     for (let gx = cx - reach; gx <= cx + reach; gx++) {
       for (let gy = cy - reach; gy <= cy + reach; gy++) {
         const arr = this.orbGrid.get(gx + ',' + gy);
         if (!arr) continue;
         for (const o of arr) {
           if (o.eaten) continue;
-          if (dist2(snake.head.x, snake.head.y, o.x, o.y) < r * r) {
+          const dx = snake.head.x - o.x, dy = snake.head.y - o.y, d2 = dx * dx + dy * dy;
+          if (d2 < r * r) {
             snake.length += CFG.GROW_PER_ORB * o.value;
             snake.coinsEaten++;
             o.eaten = true; this._anyEaten = true;
+          } else if (d2 < pull * pull && dx * hx + dy * hy <= 0 && !(o.by === snake.id && this.elapsed < o.ownAfter)) {
+            // only orbs level with or ahead of the head, never the ones behind it
+            const d = Math.sqrt(d2), move = Math.min(d, PULL_SPEED * (dt || 0));
+            o.x += dx / d * move; o.y += dy / d * move;
           }
         }
       }
@@ -558,7 +575,7 @@ class GameWorld {
     const rankOf = new Map(); ranked.forEach((x, i) => rankOf.set(x.id, i + 1));
     for (const s of Array.from(this.snakes.values())) {
       if (!s.alive) continue;
-      this._checkOrbEating(s);
+      this._checkOrbEating(s, dt);
       const distFromCenter = Math.hypot(s.head.x, s.head.y);
       if (distFromCenter > this.radius) { this._kill(s, null); continue; }
       let killerId = this._isProtected(s) ? null : this._checkCollision(s);
@@ -634,7 +651,7 @@ class GameWorld {
     return s ? { name: s.name, skinIndex: s.skinIndex, colorSeed: round1(s.colorSeed), isPlayer: s.isPlayer } : null;
   }
 
-  /** The orbs near a point as one flat list [x, y, value, x, y, value, ...] (whole-number positions): about a third of the size of objects. */
+  /** The orbs near a point as one flat list [x, y, value, id, x, y, value, id, ...] (whole-number positions): about a third of the size of objects. */
   orbsNearFlat(x, y, radius) {
     const out = [], C = CFG.ORB_CELL, r2 = radius * radius;
     const x0 = Math.floor((x - radius) / C), x1 = Math.floor((x + radius) / C), y0 = Math.floor((y - radius) / C), y1 = Math.floor((y + radius) / C);
@@ -642,7 +659,7 @@ class GameWorld {
       for (let gy = y0; gy <= y1; gy++) {
         const arr = this.orbGrid.get(gx + ',' + gy);
         if (!arr) continue;
-        for (const o of arr) if (!o.eaten && dist2(x, y, o.x, o.y) <= r2) out.push(Math.round(o.x), Math.round(o.y), Math.round(o.value * 100) / 100);
+        for (const o of arr) if (!o.eaten && dist2(x, y, o.x, o.y) <= r2) out.push(Math.round(o.x), Math.round(o.y), Math.round(o.value * 100) / 100, o.id);
       }
     }
     return out;
