@@ -648,7 +648,7 @@ function handleMessage(connId, msg) {
       // With the wallet on, nobody plays without a signed-in wallet balance. Practice play only exists
       // on a server that has no wallet configured at all.
       if (wallet.isEnabled() && typeof msg.walletId !== 'string') {
-        session.conn.send({ t: 'error', message: 'Connect your Phantom wallet to play.' });
+        session.conn.send({ t: 'error', message: 'Connect your wallet to play.' });
         return;
       }
       if (typeof msg.walletId === 'string') {
