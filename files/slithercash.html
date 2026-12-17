@@ -889,7 +889,7 @@ const SKINS = [
       return mixHex(base, '#fff7c9', qStep(shine, 5));
     } },
   // legendary: the flag of Israel, two blue stripes along a white body with the Star of David down the middle
-  { tier:'legendary', flag:'israel', colors:['#f4f6fb'], glow:'#8fb2ff' },
+  { tier:'legendary', flag:'israel', colors:['#f4f6fb'], glow:'#8fb2ff', boostGlow:'#4f86ff' },
 ];
 /* ============================== SOUND ==============================
    Every sound is made by code (Web Audio), so there are no files to load or license. Browsers only allow audio
@@ -1848,16 +1848,19 @@ function drawSnakeBody(snake){
     ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = r*2.1; ctx.stroke(path);
     ctx.restore();
   }
-  if(snake.boosting && r > 3){ // while boosting the glow strobes, bright then dim about five times a second
-    const k = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 2 * 5 + (snake.colorSeed || 0));
-    ctx.strokeStyle = snake.glow;
-    for(let i = 0; i < 6; i++){ // stacked strokes, wide and faint to narrow and strong, so the glow fades out softly
-      const f = i / 5;
-      ctx.globalAlpha = (0.025 + 0.06 * k) * (1 + f * 1.6);
-      ctx.lineWidth = r * (2.3 + (1 - f) * (2.6 + 1.2 * k));
+  if(snake.boosting && r > 3){ // while boosting, a soft glow in the snake's own colour that breathes in and out
+    const k = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 2 * 2.2 + (snake.colorSeed || 0));
+    const inten = 0.72 + 0.28 * k;                       // never off, only swelling and easing back
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = skin.boostGlow || skin.colors[0];
+    const layers = q === 0 ? 8 : 18;
+    for(let n = 0; n < layers; n++){                     // wide and faint to narrow and strong: a gradient with no edge
+      const f = n / (layers - 1);
+      ctx.globalAlpha = 0.075 * inten * (0.4 + f) * (9 / layers);
+      ctx.lineWidth = r * (2.1 + (1 - f) * (4.4 + 0.8 * k));
       ctx.stroke(path);
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   paintBody(ctx, screenPts, r, skin, snake.colorSeed || 0, CFG.POINT_SPACING * camera.zoom);
   drawSkinExtras(ctx, screenPts, r, skin);
