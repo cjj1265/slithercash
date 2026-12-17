@@ -277,7 +277,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
 
   const real = await wsOpen(pidA, 5);
   const practice = await wsOpen(undefined, 5);
-  check('joining without a signed-in wallet is refused', !practice.id && /connect your phantom/i.test(errOf(practice) || ''), practice.msgs);
+  check('joining without a signed-in wallet is refused', !practice.id && /connect your wallet/i.test(errOf(practice) || ''), practice.msgs);
   await sleep(1500);
   check('real-money player joined', !!real.id, real.msgs);
   const lastReal = real.snaps[real.snaps.length - 1];
