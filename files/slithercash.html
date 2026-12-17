@@ -1848,10 +1848,15 @@ function drawSnakeBody(snake){
     ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = r*2.1; ctx.stroke(path);
     ctx.restore();
   }
-  if(snake.boosting && r > 3){ // glow around the body while boosting
+  if(snake.boosting && r > 3){ // while boosting the glow strobes, bright then dim about five times a second
+    const k = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 2 * 5 + (snake.colorSeed || 0));
     ctx.strokeStyle = snake.glow;
-    ctx.globalAlpha = 0.14; ctx.lineWidth = r*3.4; ctx.stroke(path);
-    ctx.globalAlpha = 0.22; ctx.lineWidth = r*2.6; ctx.stroke(path);
+    for(let i = 0; i < 6; i++){ // stacked strokes, wide and faint to narrow and strong, so the glow fades out softly
+      const f = i / 5;
+      ctx.globalAlpha = (0.025 + 0.06 * k) * (1 + f * 1.6);
+      ctx.lineWidth = r * (2.3 + (1 - f) * (2.6 + 1.2 * k));
+      ctx.stroke(path);
+    }
     ctx.globalAlpha = 1;
   }
   paintBody(ctx, screenPts, r, skin, snake.colorSeed || 0, CFG.POINT_SPACING * camera.zoom);
