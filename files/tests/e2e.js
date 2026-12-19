@@ -123,12 +123,12 @@ const depositAndWait = async (kp, pid, addr, solAmount, expectTotal) => {
 };
 
 // ---- websocket helpers ----
-function wsOpen(walletId, buyin, name, skinIndex) {
+function wsOpen(walletId, buyin, name, skinIndex, demo) {
   return new Promise((resolve) => {
     const ws = new WebSocket('ws://localhost:' + PORT);
     const state = { ws, msgs: [], snaps: [], id: null, info: {} };
     const timer = setTimeout(() => resolve(state), 6000);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: name || 'e2e', buyin, skinIndex: skinIndex || 0, walletId }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: name || 'e2e', buyin, skinIndex: skinIndex || 0, walletId, demo }));
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.t === 'body') { state.info[m.id] = m; return; } // name, skin and body, sent once per snake
@@ -291,6 +291,24 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   check('admin shows the fee setting and no fees collected yet', stE.earnings && stE.earnings.rakePercent === 5 && stE.earnings.feesCollectedSol === 0, stE.earnings);
   real.ws.close(); practice.ws.close();
   check('balance restored after cash-out', near((await balanceOf(pidA)).sol, 0.05));
+
+  // ---- the public /demo page: play money against bots, never money ----
+  check('/demo serves the game page', (await fetch(BASE + '/demo')).status === 200);
+  const balBefore = (await balanceOf(pidA)).sol;
+  const inPlayBefore = (await admin('GET', '/admin/api/status')).json.solvency.inPlaySol;
+  const guest = await wsOpen(undefined, 5, 'guest', 0, true);
+  const sneaky = await wsOpen(pidA, 5, 'sneaky', 0, true); // a wallet id sent along with demo must be ignored
+  await sleep(1500);
+  check('demo join needs no wallet', !!guest.id && !!sneaky.id, guest.msgs);
+  const demoSnap = guest.snaps[guest.snaps.length - 1];
+  check('demo world has bots and both demo players', demoSnap && demoSnap.snakes.length > 10 && [guest.id, sneaky.id].every((id) => demoSnap.snakes.some((s) => s.id === id)), demoSnap && demoSnap.snakes.length);
+  check('a demo join with a wallet id takes nothing from the balance', near((await balanceOf(pidA)).sol, balBefore));
+  check('demo stakes are not counted as money in play', near((await admin('GET', '/admin/api/status')).json.solvency.inPlaySol, inPlayBefore));
+  const demoOut = await wsCashout(sneaky);
+  check('a demo cash-out pays nothing into the wallet', demoOut && demoOut.net === undefined && near((await balanceOf(pidA)).sol, balBefore), demoOut);
+  check('demo players are left out of the online count', (await http_('GET', '/api/online')).json.online === 0);
+  check('the bot controls stay off on a real server', (await http_('POST', '/api/demo', { bots: 0 })).status === 404);
+  guest.ws.close(); sneaky.ws.close();
 
   const evil = await wsOpen(pidA, 5, '<img src=x onerror=alert(1)>');
   await sleep(600);
