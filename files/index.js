@@ -81,6 +81,12 @@ const MAX_MAPS = Math.max(1, Math.floor(Number(process.env.MAX_MAPS) || 3));
 const realWorlds = [new GameWorld({ bots: 0 })];
 const practiceWorld = DEMO_MODE ? new GameWorld(DEMO_DEFAULTS) : new GameWorld();
 const worlds = [realWorlds[0], practiceWorld];
+
+// The public demo (the /demo page): play money against bots, for anyone to try. It is a world of its own that no wallet
+// code ever touches, so nothing in it can reach the real maps or a balance. It only runs while someone is in it, and it
+// takes a limited number of players, so it cannot slow the real game down. (On `npm run demo` the practice world is it.)
+const PUBLIC_DEMO_MAX_PLAYERS = 20;
+const publicDemoWorld = DEMO_MODE ? null : new GameWorld({ bots: 20, botScale: 3, radius: 1800, ambientOrbs: 450 });
 /** The first real map with room, or null when every map is full. */
 function realWorldWithRoom() { for (const w of realWorlds) if (w.playerCount() < MAX_PLAYERS_PER_MAP) return w; return null; }
 /** A real map for a new player: one with room, else a new map if the limit allows, else null. */
@@ -526,7 +532,7 @@ const httpServer = http.createServer((req, res) => {
     handleAdmin(req, res);
     return;
   }
-  if (req.url === '/' || req.url === '/index.html' || req.url === '/slithercash.html') {
+  if (req.url === '/' || req.url === '/index.html' || req.url === '/slithercash.html' || /^\/demo\/?(\?|$)/.test(req.url)) {
     fs.readFile(CLIENT_HTML_PATH, (err, data) => {
       if (err) {
         res.writeHead(500, { 'Content-Type': 'text/plain' });
@@ -645,13 +651,22 @@ function handleMessage(connId, msg) {
       // from anything the client claims. No walletId means free practice play.
       let walletId = null;
       let world = practiceWorld;
+      // The demo is decided first and returns to nothing below that moves money: any walletId sent with it is ignored.
+      const demo = msg.demo === true;
+      if (demo && publicDemoWorld) {
+        world = publicDemoWorld;
+        if (world.playerCount() >= PUBLIC_DEMO_MAX_PLAYERS) {
+          session.conn.send({ t: 'error', message: 'The demo is full right now. Try again in a minute.' });
+          return;
+        }
+      }
       // With the wallet on, nobody plays without a signed-in wallet balance. Practice play only exists
       // on a server that has no wallet configured at all.
-      if (wallet.isEnabled() && typeof msg.walletId !== 'string') {
+      if (!demo && wallet.isEnabled() && typeof msg.walletId !== 'string') {
         session.conn.send({ t: 'error', message: 'Connect your wallet to play.' });
         return;
       }
-      if (typeof msg.walletId === 'string') {
+      if (!demo && typeof msg.walletId === 'string') {
         // Every real map full: say so before any money is taken.
         if (!realWorldWithRoom() && realWorlds.length >= MAX_MAPS) {
           session.conn.send({ t: 'error', message: 'Every game map is full right now. Try again in a minute.' });
@@ -825,12 +840,21 @@ setInterval(() => {
   const now = Date.now();
   const dt = Math.min(0.1, (now - lastTick) / 1000);
   lastTick = now;
-  for (const world of worlds) {
-    world.tick(dt);
-    drainEvents(world);
-    if (world.tickCount % 2 === 0) broadcastSnapshot(world); // the game runs 30 times a second; players get an update 15 times a second
-  }
+  for (const world of worlds) stepWorld(world, dt);
+  if (publicDemoWorld && demoInUse(now)) stepWorld(publicDemoWorld, dt);
 }, TICK_MS);
+
+function stepWorld(world, dt) {
+  world.tick(dt);
+  drainEvents(world);
+  if (world.tickCount % 2 === 0) broadcastSnapshot(world); // the game runs 30 times a second; players get an update 15 times a second
+}
+
+/** Someone is playing the demo, or has just died in it and is still watching. */
+function demoInUse(now) {
+  for (const s of sessions.values()) if (s.world === publicDemoWorld && (s.playerId || s.watchUntil > now)) return true;
+  return false;
+}
 httpServer.listen(...(DEMO_MODE ? [PORT, '127.0.0.1'] : [PORT]), () => {
   console.log(`SnakePay multiplayer server listening on :${PORT}`);
   console.log(`Healthcheck: http://localhost:${PORT}/health`);
@@ -847,6 +871,6 @@ httpServer.listen(...(DEMO_MODE ? [PORT, '127.0.0.1'] : [PORT]), () => {
   }
 });
 
-function shutdown() { for (const w of worlds) w.stop(); wallet.shutdown(); process.exit(0); }
+function shutdown() { for (const w of worlds) w.stop(); if (publicDemoWorld) publicDemoWorld.stop(); wallet.shutdown(); process.exit(0); }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

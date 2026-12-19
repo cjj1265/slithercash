@@ -1160,19 +1160,23 @@ let history = [];
 // Server-side (devnet or mainnet) balance. Only meaningful while SOL.connected.
 const SOL = { connected:false, adapter:null, walletName:'', unwatch:null, publicKey:null, playerId:null, rate:100, sol:0, credits:0, known:false, pollTimer:null, watchUntil:0, limits:null, paused:false, network:'devnet' };
 
+// snakepay.lol/demo is this same page in play money. It keeps its own saved balance, history and skin.
+const PUBLIC_DEMO = /^\/demo\/?$/.test(location.pathname), PUBLIC_DEMO_FUNDS = 100;
+const STORE = PUBLIC_DEMO ? { wallet:'sp_pubdemo_wallet', history:'sp_pubdemo_history', skin:'sp_pubdemo_skin' }
+  : { wallet:'sc_wallet_v1', history:'sc_history_v1', skin:'sp_skin' };
 function loadWallet(){
-  try{ const v = parseFloat(localStorage.getItem('sc_wallet_v1')); if(!isNaN(v)) return v; }catch(e){}
+  try{ const v = parseFloat(localStorage.getItem(STORE.wallet)); if(!isNaN(v)) return v; }catch(e){}
   return 0;
 }
 function loadHistory(){
-  try{ const raw = localStorage.getItem('sc_history_v1'); if(raw) return JSON.parse(raw); }catch(e){}
+  try{ const raw = localStorage.getItem(STORE.history); if(raw) return JSON.parse(raw); }catch(e){}
   return [];
 }
-function saveWallet(){ try{ localStorage.setItem('sc_wallet_v1', String(wallet)); }catch(e){} }
+function saveWallet(){ try{ localStorage.setItem(STORE.wallet, String(wallet)); }catch(e){} }
 function pushHistory(entry){
   history.unshift(entry);
   if(history.length>8) history.length = 8;
-  try{ localStorage.setItem('sc_history_v1', JSON.stringify(history)); }catch(e){}
+  try{ localStorage.setItem(STORE.history, JSON.stringify(history)); }catch(e){}
   renderWalletUI();
 }
 function renderWalletUI(){
@@ -2088,8 +2092,8 @@ let ownedSkins = new Set();                                      // paid skins t
 const skinOwned = (i)=> SOL.demo || SKINS[i].tier === 'common' || ownedSkins.has(i);
 let selectedSkinIndex = 0;   // the skin being looked at
 let equippedSkinIndex = 0;   // the skin used to play
-try{ const s = parseInt(localStorage.getItem('sp_skin'), 10); if(Number.isInteger(s) && s >= 0 && s < SKINS.length) equippedSkinIndex = s; }catch(e){}
-function equipSkin(i){ equippedSkinIndex = i; try{ localStorage.setItem('sp_skin', String(i)); }catch(e){} }
+try{ const s = parseInt(localStorage.getItem(STORE.skin), 10); if(Number.isInteger(s) && s >= 0 && s < SKINS.length) equippedSkinIndex = s; }catch(e){}
+function equipSkin(i){ equippedSkinIndex = i; try{ localStorage.setItem(STORE.skin, String(i)); }catch(e){} }
 /** What to join with: the equipped skin, or the default if it is a paid one this wallet does not own. */
 const usableSkin = ()=> skinOwned(equippedSkinIndex) ? equippedSkinIndex : 0;
 const solPrice = (p)=> '◎' + p.toFixed(3);
@@ -2210,7 +2214,7 @@ function connectAndJoin(name, buyin, skinIndex){
     const failTimer = setTimeout(()=>{ reject(new Error('Connection timed out')); }, 6000);
 
     sock.addEventListener('open', ()=>{
-      sock.send(JSON.stringify({ t:'join', name, buyin, skinIndex, walletId: SOL.connected ? SOL.playerId : undefined }));
+      sock.send(JSON.stringify({ t:'join', name, buyin, skinIndex, walletId: SOL.connected ? SOL.playerId : undefined, demo: SOL.demo || undefined }));
     });
     sock.addEventListener('message', (ev)=>{
       let msg;
@@ -2904,6 +2908,7 @@ async function startGame(){
   }
 
   if(SOL.demo){
+    if(PUBLIC_DEMO && buyin > wallet) wallet = PUBLIC_DEMO_FUNDS; // visitors have no panel to add money: top them up
     if(buyin > wallet + 1e-9){ alert('Not enough demo funds for that buy-in. Add funds in the demo panel on the left.'); return; }
     wallet -= buyin; saveWallet(); renderWalletUI();
   }
@@ -3494,7 +3499,7 @@ function solInit(){
   solApplyNetwork();
   solUpdateUI();
   // Learn the network up front so the menu never says "Devnet" on a real-money server.
-  fetch('/api/config').then(r => r.json()).then(c => { SOL.walletOn = !!c.enabled; if(c.skinPrices) skinPrices = c.skinPrices; SOL.winsOn = !!c.winsEnabled; if(c.demo) setupDemo(); if(c.creditsPerSol) SOL.rate = c.creditsPerSol; solApplyNetwork(c.network); solUpdateUI(); }).catch(()=>{});
+  fetch('/api/config').then(r => r.json()).then(c => { SOL.walletOn = !!c.enabled && !PUBLIC_DEMO; if(c.skinPrices) skinPrices = c.skinPrices; SOL.winsOn = !!c.winsEnabled; if(c.demo) setupDemo(); if(c.creditsPerSol) SOL.rate = c.creditsPerSol; solApplyNetwork(c.network); solUpdateUI(); }).catch(()=>{});
 }
 
 /* ============================== DEMO MODE (local only) ==============================
@@ -3539,9 +3544,9 @@ function setupDemo(){
   document.body.classList.add('demo');
   try{ const f = localStorage.getItem('sp_demo_frame'); if(f && FRAME_SHAPES[f] !== undefined) frameShape = f; }catch(e){}
   setFrameShape(frameShape);
-  demoPanel.hidden = false; demoBadge.hidden = !demoBadgeToggle.checked;
+  demoPanel.hidden = PUBLIC_DEMO; demoBadge.hidden = !demoBadgeToggle.checked; // the controls are for the owner's computer only
   const sub = document.getElementById('walletSub'); if(sub) sub.textContent = 'Demo balance (play money)';
-  fetch('/api/demo').then(r => r.json()).then(d => {
+  if(!PUBLIC_DEMO) fetch('/api/demo').then(r => r.json()).then(d => {
     document.getElementById('demoBots').value = d.bots;
     const near = (sel, v) => { let best = sel.options[0].value, gap = Infinity; for(const o of sel.options){ const g = Math.abs(Number(o.value) - v); if(g < gap){ gap = g; best = o.value; } } sel.value = best; };
     near(document.getElementById('demoScale'), d.botScale); near(document.getElementById('demoRadius'), d.radius);
@@ -3629,6 +3634,10 @@ wallet = loadWallet();
 history = loadHistory();
 renderWalletUI();
 solInit();
+if(PUBLIC_DEMO){ // the /demo page: play money against bots, no wallet
+  if(!(wallet >= CFG.DEFAULT_BUYIN)){ wallet = PUBLIC_DEMO_FUNDS; saveWallet(); }
+  setupDemo(); renderWalletUI();
+}
 
 /* "N playing now" on the main screen: refreshed every 10 seconds while the page is open and visible. */
 (function onlineCounter(){
