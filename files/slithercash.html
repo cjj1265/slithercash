@@ -664,7 +664,7 @@
   #startScreen{ flex-direction:column; }
   #startScreen .panel{ box-shadow:none; max-height:calc(var(--fh) - 170px); }
   #startScreen .menu-logo{ position:static; margin:0 0 26px; font-size:56px; line-height:1; white-space:nowrap; }
-  #startScreen::before{ content:""; position:absolute; left:0; right:0; top:0; height:68px; background:#0e1311; border-bottom:1px solid rgba(255,255,255,0.08); }
+  #startScreen{ background-color:#080a0f; background-size:84px 145.2px; background-position:center; } /* the game floor; the tile is set by the script */
   #startScreen .brand-row{ top:14px; height:40px; z-index:4; }
   #startScreen .panel .name-wrap + .buyin-wrap{ margin-top:16px; }
   .top-right{ position:absolute; top:14px; right:24px; z-index:4; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
@@ -1674,6 +1674,7 @@ const hexPattern = (function(){
     }
     g.closePath(); g.fillStyle = shade; g.fill();
   }
+  document.getElementById('startScreen').style.backgroundImage = 'url(' + c.toDataURL() + ')'; // the home screen sits on the same floor
   return ctx.createPattern(c, 'repeat');
 })();
 function drawBackground(){
