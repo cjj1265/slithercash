@@ -659,6 +659,36 @@
     content:""; flex-shrink:0; width:20px; height:20px;
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='none' stroke='%23f0c24a' stroke-width='1.6'/%3E%3Ccircle cx='10' cy='6' r='1.25' fill='%23f0c24a'/%3E%3Crect x='9' y='8.5' width='2' height='6.5' rx='1' fill='%23f0c24a'/%3E%3C/svg%3E") center / contain no-repeat;
   }
+
+  /* ---------- Home screen layout: player count top left, wallet controls top right, logo over the card ---------- */
+  #startScreen{ flex-direction:column; }
+  #startScreen .panel{ box-shadow:none; max-height:calc(var(--fh) - 170px); }
+  #startScreen .menu-logo{ position:static; margin:0 0 26px; font-size:56px; line-height:1; white-space:nowrap; }
+  #startScreen .brand-row{ top:22px; height:40px; }
+  #startScreen .panel .name-wrap + .buyin-wrap{ margin-top:16px; }
+  .top-right{ position:absolute; top:22px; right:24px; z-index:4; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+  .bal-pill{ display:flex; align-items:center; gap:9px; height:40px; padding:0 15px; border-radius:11px; background:rgba(255,255,255,0.035); }
+  #startScreen .bal-pill .wallet-label{ font-size:0; gap:0; letter-spacing:0; } /* just the wallet icon; the words stay for screen readers */
+  #startScreen .bal-pill #walletAmount{ font-size:17px; }
+  #startScreen .top-right .pnl-btn{ width:auto; margin:0; padding:0 16px; white-space:nowrap; }
+  #startScreen .top-right .sol-connect-btn{ width:auto; margin:0; padding:0 16px; white-space:nowrap; color:var(--gold-bright); border-color:rgba(240,194,74,0.5); }
+  .acct{ position:relative; }
+  .acct-btn{ height:40px; padding:0 16px; border-radius:11px; cursor:pointer; font-family:var(--font); font-weight:700; font-size:13px; color:var(--gold-bright); background:rgba(255,255,255,0.06); border:1px solid rgba(240,194,74,0.5); white-space:nowrap; }
+  .acct-btn::after{ content:" \25BE"; }
+  #startScreen .acct .sol-panel{ position:absolute; right:0; top:48px; width:260px; margin:0; padding:14px; border-radius:15px; text-align:left;
+    background:linear-gradient(170deg, #1b2326, #12181a); border:1px solid rgba(240,194,74,0.25); }
+  #startScreen .acct:not(.open) .sol-panel{ display:none; }
+  #startScreen .acct .wallet-sub{ margin:0 0 8px; }
+  #startScreen .top-right #solNote{ position:absolute; right:0; top:46px; margin:0; max-width:300px; text-align:right; }
+  @media (max-width:700px){
+    .top-right{ top:14px; right:12px; gap:7px; }
+    #startScreen .top-right .pnl-btn{ padding:0 11px; }
+    .top-right .pnl-btn span{ display:none; }
+    #startScreen .brand-row{ top:64px; left:14px; height:auto; }
+    #startScreen .choose-snake-btn span{ display:none; }
+    .demo-badge, html.frame .demo-badge{ top:auto; bottom:84px; }
+    #startScreen .menu-logo{ font-size:40px; margin-bottom:18px; }
+  }
 </style>
 </head>
 <body>
@@ -708,7 +738,6 @@
 <!-- Start screen -->
 <div id="startScreen" class="overlay hidden">
   <div class="brand-row">
-    <div class="brand-mark">snakepay<span>.lol</span></div>
     <div class="online-pill" id="onlinePill" style="visibility:hidden"><i></i><span><b id="onlineCount">0</b> playing now</span></div>
   </div>
     <div class="demo-panel" id="demoPanel" hidden>
@@ -740,24 +769,17 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>
     </a>
   </div>
-  <div class="panel">
-    <div class="name-wrap">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 20.5v-1c0-3 3-5 7.5-5s7.5 2 7.5 5v1z"/></svg>
-      <input id="nameInput" type="text" maxlength="16" placeholder="Enter name">
+  <div class="top-right">
+    <div class="bal-pill" title="Your balance">
+      <span class="wallet-label" id="walletLabel">Your Earnings</span>
+      <span id="walletAmount">$0.00</span>
     </div>
-
-    <div class="wallet-card">
-      <div class="wallet-top">
-        <span class="wallet-label" id="walletLabel">Your Earnings</span>
-        <span id="walletAmount">$0.00</span>
-      </div>
-      <div class="wallet-sub sol-hidden" id="walletSub"></div>
-      <button type="button" class="pnl-btn" id="pnlBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8"/></svg>PnL History</button>
-
-      <button type="button" class="sol-connect-btn" id="solConnectBtn" aria-haspopup="listbox" aria-expanded="false">Select Wallet</button>
-      <div class="sol-note sol-hidden" id="solNote"></div>
-
+    <button type="button" class="pnl-btn" id="pnlBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8"/></svg><span>PnL History</span></button>
+    <button type="button" class="sol-connect-btn" id="solConnectBtn" aria-haspopup="listbox" aria-expanded="false">Select Wallet</button>
+    <div class="acct sol-hidden" id="acct">
+      <button type="button" class="acct-btn" id="acctBtn" aria-expanded="false">Wallet</button>
       <div class="sol-panel sol-hidden" id="solPanel">
+        <div class="wallet-sub sol-hidden" id="walletSub"></div>
         <div class="sol-row"><span class="sol-key">SOL balance</span><span class="sol-val" id="solBalance">0.0000 SOL</span></div>
         <div class="sol-row"><span class="sol-key">USD equivalent</span><span class="sol-val usd" id="solUsd">$0.00</span></div>
         <div class="sol-addr" id="solWalletAddr"></div>
@@ -767,6 +789,16 @@
         </div>
         <button type="button" class="sol-link" id="solDisconnectBtn">Disconnect wallet</button>
       </div>
+    </div>
+    <div class="sol-note sol-hidden" id="solNote"></div>
+  </div>
+
+  <div class="brand-mark menu-logo">snakepay<span>.lol</span></div>
+
+  <div class="panel">
+    <div class="name-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 20.5v-1c0-3 3-5 7.5-5s7.5 2 7.5 5v1z"/></svg>
+      <input id="nameInput" type="text" maxlength="16" placeholder="Enter name">
     </div>
 
     <div class="buyin-wrap">
@@ -3321,6 +3353,9 @@ function solUpdateUI(){
   rakeNote.classList.toggle('sol-hidden', !(rake > 0));
   if(rake > 0) rakeNote.textContent = 'House fee: ' + rake + '% of your profit when you cash out. Nothing if you cash out at your buy-in or less.';
   solPanel.classList.toggle('sol-hidden', !on);
+  const acct = document.getElementById('acct');
+  acct.classList.toggle('sol-hidden', !on);
+  if(on) document.getElementById('acctBtn').textContent = solShort(SOL.publicKey); else acct.classList.remove('open');
   document.getElementById('walletLabel').textContent = on ? 'Wallet Balance' : 'Your Earnings';
   document.getElementById('walletSub').textContent = on ? (solIsMain() ? 'SOL held by the game server' : 'Devnet SOL held by the game server') : (SOL.demo ? 'Demo balance (play money)' : '');
   document.getElementById('walletSub').classList.toggle('sol-hidden', !on && !SOL.demo);
@@ -3716,6 +3751,14 @@ wallet = loadWallet();
 history = loadHistory();
 renderWalletUI();
 solInit();
+(function(){ // the signed-in wallet's drawer
+  const acct = document.getElementById('acct'), btn = document.getElementById('acctBtn');
+  const set = open => { acct.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+  btn.addEventListener('click', ()=> set(!acct.classList.contains('open')));
+  document.addEventListener('pointerdown', (e)=>{ if(!acct.contains(e.target)) set(false); });
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') set(false); });
+  ['solDepositBtn', 'solWithdrawBtn'].forEach(id => document.getElementById(id).addEventListener('click', ()=> set(false)));
+})();
 (function(){ // the PnL history window
   const modal = document.getElementById('pnlModal');
   document.getElementById('pnlBtn').addEventListener('click', ()=>{ renderPnl(); modal.classList.remove('hidden'); });
