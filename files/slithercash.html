@@ -203,8 +203,9 @@
   .wallet-empty{ font-size:10.5px; color:var(--dim); text-align:center; padding:4px 0; }
 
   /* ---------- Choose Your Snake (bottom-left mini button) ---------- */
+  .corner-left{ position:absolute; left:22px; bottom:22px; height:50px; display:flex; align-items:center; gap:10px; }
   .choose-snake-btn{
-    position:absolute; left:22px; bottom:24px; display:flex; align-items:center; gap:10px;
+    display:flex; align-items:center; gap:10px;
     padding:7px 14px 7px 7px; border-radius:999px; border:1px solid var(--hairline);
     background:rgba(10,14,12,0.5); backdrop-filter:blur(6px); cursor:pointer;
     box-shadow:0 8px 18px rgba(0,0,0,0.35);
@@ -336,15 +337,17 @@
   /* ---------- Brand mark (menu only) ---------- */
   .brand-mark{ position:absolute; top:24px; left:28px; font-family:var(--font); font-style:italic; font-weight:900; font-size:14px; letter-spacing:2px; color:var(--gold-bright); text-transform:uppercase; opacity:0; }
   .brand-mark span{ color:var(--dim); }
-  .social-links{ position:absolute; right:24px; bottom:24px; display:flex; gap:10px; }
+  .social-links{ position:absolute; right:24px; bottom:22px; height:50px; align-items:center; display:flex; gap:10px; }
   .social-links a{ width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--white-muted);
     background:rgba(255,255,255,0.05); border:1px solid var(--hairline); transition:color .15s, border-color .15s, transform .15s; }
   .social-links a:hover{ color:var(--gold-bright); border-color:var(--gold-bright); transform:translateY(-2px); }
   .social-links svg{ width:20px; height:20px; fill:currentColor; }
-  .online-pill{ position:absolute; top:17px; left:138px; display:flex; align-items:center; gap:8px; padding:7px 16px; border-radius:999px;
-    background:rgba(255,255,255,0.05); border:1px solid var(--hairline); font-family:var(--font); font-variant-numeric:tabular-nums; font-size:12.5px; color:var(--white-muted); white-space:nowrap; }
-  .online-pill b{ color:var(--gold-bright); font-weight:800; }
-  .online-pill i{ width:8px; height:8px; border-radius:50%; background:#43d17a; box-shadow:0 0 8px rgba(67,209,122,0.8); }
+  .brand-row{ position:absolute; top:24px; left:28px; display:flex; align-items:center; gap:18px; }
+  .brand-row .brand-mark{ position:static; line-height:1; }
+  .online-pill{ display:flex; align-items:center; gap:8px; padding-top:3px; text-shadow:0 0 14px rgba(255,255,255,0.45);
+    font-family:var(--font); font-variant-numeric:tabular-nums; font-size:13.5px; font-weight:700; color:#f4f4f4; white-space:nowrap; }
+  .online-pill b{ color:var(--gold-bright); font-weight:800; text-shadow:0 0 14px rgba(240,194,74,0.8); }
+  .online-pill i{ width:8px; height:8px; border-radius:50%; background:#4cf08a; box-shadow:0 0 6px #4cf08a, 0 0 14px rgba(67,209,122,0.9); }
 
   /* ---------- Menu entrance animation ---------- */
   @keyframes menuItemIn{ from{ opacity:0; transform:translateY(14px);} to{ opacity:1; transform:translateY(0);} }
@@ -458,7 +461,6 @@
   .loading-logo{ font-size:44px; }
   .loading-logo span, .brand-mark span{ color:var(--gold); text-shadow:0 0 16px rgba(240,194,74,0.45); }
   .brand-mark{ font-size:20px; }
-  .online-pill{ left:172px; }
   .result-back, .result-discord{ font-style:italic; font-weight:700; }
   .buyin-label, .sol-key, #lbList li .rk{ font-weight:700; }
   .tagline, .hint, .sol-note, .wallet-sub{ font-weight:500; letter-spacing:0.3px; }
@@ -498,6 +500,43 @@
   .wico-solflare{ background-image:url("data:image/png;base64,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"); }
   .wico-backpack{ background-image:url("data:image/png;base64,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"); }
   .wallet-pop .wp-foot{ margin:4px 4px 2px; padding:9px 8px 6px; border-top:1px solid var(--hairline); font-size:11px; line-height:1.5; color:var(--dim); }
+  .pnl-btn{ width:100%; height:40px; margin-top:12px; display:flex; align-items:center; justify-content:center; gap:9px; cursor:pointer;
+    border-radius:11px; font-family:var(--font); font-weight:700; font-size:13px; color:#f4efe0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);
+    transition:border-color .15s ease, background .15s ease; }
+  .pnl-btn:hover{ border-color:rgba(240,194,74,0.55); background:rgba(240,194,74,0.08); }
+  .pnl-btn svg{ width:18px; height:18px; fill:none; stroke:var(--gold-bright); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pnl-box{ max-width:420px; }
+  .pnl-stats{ display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; margin-top:16px; }
+  .pnl-stats div{ padding:10px 8px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid var(--hairline); }
+  .pnl-stats small{ display:block; font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--dim); font-weight:700; }
+  .pnl-stats b{ display:block; margin-top:4px; font-family:var(--font); font-size:19px; font-variant-numeric:tabular-nums; color:var(--white); }
+  .pnl-box .pos{ color:#6fe39a; } .pnl-box .neg{ color:#ff6b7d; }
+  .pnl-list{ margin-top:12px; max-height:min(300px, calc(var(--fh) - 270px)); overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.15) transparent; text-align:left; }
+  .pnl-row{ display:grid; grid-template-columns:44px 1fr auto; grid-template-rows:auto auto; column-gap:10px; align-items:center; padding:9px 4px; border-bottom:1px solid var(--hairline); font-variant-numeric:tabular-nums; }
+  .pnl-tag{ grid-row:1 / 3; font-size:10px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; text-align:center; padding:4px 0; border-radius:7px; background:rgba(255,255,255,0.07); color:var(--gray); }
+  .pnl-tag.pos{ background:rgba(111,227,154,0.12); } .pnl-tag.neg{ background:rgba(255,107,125,0.12); }
+  .pnl-move{ font-size:13px; font-weight:700; color:var(--white-muted); }
+  .pnl-when{ grid-column:2; font-size:10.5px; color:var(--dim); }
+  .pnl-net{ grid-column:3; grid-row:1 / 3; font-family:var(--font); font-size:14px; font-weight:800; color:var(--gray); }
+  .pnl-empty{ padding:22px 8px; text-align:center; font-size:12px; color:var(--dim); }
+  .chat-panel{ position:fixed; z-index:35; right:24px; bottom:84px; width:min(340px, calc(var(--fw) - 32px)); height:min(440px, calc(var(--fh) - 110px));
+    display:flex; flex-direction:column; border-radius:18px; overflow:hidden; background:linear-gradient(170deg, #1b2326, #12181a);
+    border:1px solid rgba(240,194,74,0.25); box-shadow:0 22px 56px rgba(0,0,0,0.65); animation:popDown .18s ease-out; }
+  .chat-panel.hidden, .chat-warn.hidden{ display:none; }
+  .chat-head{ display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid var(--hairline); font-family:var(--font); font-weight:900; font-style:italic; font-size:14px; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold-bright); }
+  .chat-head i{ display:inline-block; width:7px; height:7px; margin-right:9px; border-radius:50%; background:#4cf08a; box-shadow:0 0 8px #4cf08a; vertical-align:1px; }
+  .chat-head button{ border:0; background:none; color:var(--dim); font-size:21px; line-height:1; cursor:pointer; }
+  .chat-head button:hover{ color:var(--white-muted); }
+  .chat-list{ flex:1; min-height:0; overflow-y:auto; padding:10px 14px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.15) transparent; }
+  .chat-msg{ padding:4px 0; font-size:13px; line-height:1.45; color:var(--white-muted); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+  .chat-msg b{ margin-right:7px; font-weight:800; color:var(--gold-bright); }
+  .chat-empty{ padding-top:30px; text-align:center; font-size:12px; color:var(--dim); }
+  .chat-warn{ margin:0 12px; padding:7px 10px; border-radius:9px; font-size:11.5px; color:#ffb4bd; background:rgba(255,107,125,0.12); }
+  .chat-form{ display:flex; gap:8px; padding:10px 12px 12px; }
+  .chat-form input{ flex:1; min-width:0; height:40px; padding:0 12px; border-radius:11px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.05); color:var(--white); font:inherit; font-size:13px; outline:none; -webkit-user-select:text; user-select:text; }
+  .chat-form input:focus{ border-color:rgba(240,194,74,0.55); }
+  .chat-form button{ width:40px; height:40px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:11px; cursor:pointer; background:linear-gradient(180deg, #ffe27a, #f0c24a); }
+  .chat-form svg{ width:18px; height:18px; fill:#1a1204; }
   .help-btn{ width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; color:var(--white-muted);
     background:rgba(255,255,255,0.05); border:1px solid var(--hairline); transition:color .15s, border-color .15s, transform .15s; }
   .help-btn:hover{ color:var(--gold-bright); border-color:var(--gold-bright); transform:translateY(-2px); }
@@ -668,7 +707,10 @@
 
 <!-- Start screen -->
 <div id="startScreen" class="overlay hidden">
-  <div class="brand-mark">snakepay<span>.lol</span></div>
+  <div class="brand-row">
+    <div class="brand-mark">snakepay<span>.lol</span></div>
+    <div class="online-pill" id="onlinePill" style="visibility:hidden"><i></i><span><b id="onlineCount">0</b> playing now</span></div>
+  </div>
     <div class="demo-panel" id="demoPanel" hidden>
     <div class="demo-title">DEMO MODE <span>play money</span></div>
     <label>Add funds</label>
@@ -689,7 +731,7 @@
     <div id="demoMsg" class="demo-msg"></div>
   </div>
   <div class="social-links">
-    <button type="button" class="help-btn" id="helpBtn" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.3a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.3-1.7 2.5"/><circle cx="12" cy="18.6" r="0.6" fill="currentColor"/></svg></button>
+    <button type="button" class="help-btn" id="chatBtn" aria-label="Global chat" title="Global chat" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3.5 20.5l1.6-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg></button>
     <button type="button" class="sound-btn" aria-label="Sound on" data-nosound><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M3 9v6h4l5 4V5L7 9H3z"/><path class="waves" d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cross" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <a href="https://www.tiktok.com/@snakepay.lol" target="_blank" rel="noopener noreferrer" aria-label="SnakePay on TikTok" title="TikTok">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
@@ -698,7 +740,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>
     </a>
   </div>
-  <div class="online-pill" id="onlinePill" style="visibility:hidden"><i></i><span><b id="onlineCount">0</b> playing now</span></div>
   <div class="panel">
     <div class="name-wrap">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 20.5v-1c0-3 3-5 7.5-5s7.5 2 7.5 5v1z"/></svg>
@@ -710,11 +751,11 @@
         <span class="wallet-label" id="walletLabel">Your Earnings</span>
         <span id="walletAmount">$0.00</span>
       </div>
-      <div class="wallet-sub" id="walletSub">Practice balance, saved on this device</div>
-      <div id="walletHistory" class="wallet-history"></div>
+      <div class="wallet-sub sol-hidden" id="walletSub"></div>
+      <button type="button" class="pnl-btn" id="pnlBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8"/></svg>PnL History</button>
 
       <button type="button" class="sol-connect-btn" id="solConnectBtn" aria-haspopup="listbox" aria-expanded="false">Select Wallet</button>
-      <div class="sol-note" id="solNote">Connect to play with deposited SOL</div>
+      <div class="sol-note sol-hidden" id="solNote"></div>
 
       <div class="sol-panel sol-hidden" id="solPanel">
         <div class="sol-row"><span class="sol-key">SOL balance</span><span class="sol-val" id="solBalance">0.0000 SOL</span></div>
@@ -749,10 +790,13 @@
     <div class="hint">Move mouse / drag to steer &middot; hold click, space, or BOOST to speed up &middot; hold Cash Out (or C) to cash out &middot; new snakes are safe for the first few seconds</div>
   </div>
 
+  <div class="corner-left">
   <button type="button" class="choose-snake-btn" id="chooseSnakeBtn">
     <canvas id="chooseSnakePreview" width="52" height="28"></canvas>
     <span>Choose Your Snake</span>
   </button>
+    <button type="button" class="help-btn" id="helpBtn" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.3a3.5 3.5 0 1 1 5.1 3.1c-1 .6-1.7 1.3-1.7 2.5"/><circle cx="12" cy="18.6" r="0.6" fill="currentColor"/></svg></button>
+  </div>
 </div>
 
 <!-- Skin select screen -->
@@ -789,6 +833,29 @@
   </div>
 </div>
 <!-- Solana: deposit modal -->
+<div id="pnlModal" class="sol-modal hidden" role="dialog" aria-modal="true" aria-label="PnL history">
+  <div class="sol-box pnl-box">
+    <button type="button" class="sol-x" data-pnl-close aria-label="Close">&times;</button>
+    <div class="sol-title">PnL History</div>
+    <div class="pnl-stats">
+      <div><small>Net PnL</small><b id="pnlNet">$0.00</b></div>
+      <div><small>Wins</small><b id="pnlWins">0</b></div>
+      <div><small>Losses</small><b id="pnlLosses">0</b></div>
+    </div>
+    <div class="pnl-list" id="pnlList"></div>
+  </div>
+</div>
+
+<div id="chatPanel" class="chat-panel hidden" role="dialog" aria-label="Global chat">
+  <div class="chat-head"><span><i></i>Global chat</span><button type="button" id="chatClose" aria-label="Close chat">&times;</button></div>
+  <div class="chat-list" id="chatList" aria-live="polite"></div>
+  <div class="chat-warn hidden" id="chatWarn" role="status"></div>
+  <form class="chat-form" id="chatForm" autocomplete="off">
+    <input id="chatInput" type="text" maxlength="200" placeholder="Say something" aria-label="Message">
+    <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button>
+  </form>
+</div>
+
 <div id="walletPop" class="wallet-pop hidden" role="listbox" aria-label="Select a wallet">
   <div class="wp-head">Select a wallet</div>
   <div class="wp-list" id="walletList"></div>
@@ -1175,24 +1242,36 @@ function loadHistory(){
 function saveWallet(){ try{ localStorage.setItem(STORE.wallet, String(wallet)); }catch(e){} }
 function pushHistory(entry){
   history.unshift(entry);
-  if(history.length>8) history.length = 8;
+  if(history.length>100) history.length = 100;
   try{ localStorage.setItem(STORE.history, JSON.stringify(history)); }catch(e){}
   renderWalletUI();
 }
 function renderWalletUI(){
   const amt = document.getElementById('walletAmount');
   if(amt) amt.textContent = fmtCash(SOL.connected ? SOL.credits : wallet);
-  const list = document.getElementById('walletHistory');
+  renderPnl();
+}
+/** The history window: totals on top, then every game kept on this device, newest first. */
+function renderPnl(){
+  const list = document.getElementById('pnlList');
   if(!list) return;
-  list.innerHTML = '';
-  if(history.length===0){ list.innerHTML = '<div class="wallet-empty">No games played yet</div>'; return; }
-  history.slice(0,4).forEach(h=>{
-    const row = document.createElement('div');
-    row.className = 'wallet-hist-row';
-    const net = h.net;
-    const sign = net>=0 ? '+' : '-';
-    const netClass = net>=0 ? 'pos' : 'neg';
-    row.innerHTML = '<span>'+fmtCash(h.buyin)+' &rarr; '+fmtCash(h.result)+'</span><span class="'+netClass+'">'+sign+fmtCash(Math.abs(net))+'</span>';
+  const signed = n => (n > 0.004 ? '+' : n < -0.004 ? '-' : '') + fmtCash(Math.abs(n));
+  const tone = n => n > 0.004 ? 'pos' : n < -0.004 ? 'neg' : '';
+  const total = history.reduce((t, h) => t + h.net, 0);
+  const net = document.getElementById('pnlNet');
+  net.textContent = signed(total); net.className = tone(total);
+  document.getElementById('pnlWins').textContent = history.filter(h => h.net > 0.004).length;
+  document.getElementById('pnlLosses').textContent = history.filter(h => h.net < -0.004).length;
+  list.textContent = '';
+  if(history.length === 0){ list.innerHTML = '<div class="pnl-empty">No games played yet. Your wins and losses will show up here.</div>'; return; }
+  history.forEach(h => {
+    const row = document.createElement('div'); row.className = 'pnl-row';
+    const cell = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; row.appendChild(s); };
+    const won = h.net > 0.004, lost = h.net < -0.004;
+    cell('pnl-tag ' + tone(h.net), won ? 'Win' : lost ? 'Loss' : 'Even');
+    cell('pnl-move', fmtCash(h.buyin) + ' \u2192 ' + fmtCash(h.result));
+    cell('pnl-when', h.ts ? new Date(h.ts).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '');
+    cell('pnl-net ' + tone(h.net), signed(h.net));
     list.appendChild(row);
   });
 }
@@ -1267,7 +1346,7 @@ function initWorld(playerName, buyin, skinIndex){
 canvas.addEventListener('mousemove', (e)=>{ mouseScreen.x = e.clientX - frameBox.x; mouseScreen.y = e.clientY - frameBox.y; });
 canvas.addEventListener('mousedown', ()=>{ boosting = true; });
 window.addEventListener('mouseup', ()=>{ boosting = false; });
-window.addEventListener('keydown', (e)=>{ if(e.code === 'Space'){ spaceDown = true; e.preventDefault(); } });
+window.addEventListener('keydown', (e)=>{ if(e.code === 'Space' && !(e.target && e.target.tagName === 'INPUT')){ spaceDown = true; e.preventDefault(); } });
 window.addEventListener('keyup', (e)=>{ if(e.code === 'Space'){ spaceDown = false; } });
 
 canvas.addEventListener('touchmove', (e)=>{
@@ -3021,7 +3100,7 @@ function endCashHold(){
 }
 cashOutBtn.addEventListener('pointerdown', (e)=>{ e.preventDefault(); beginCashHold(); });
 ['pointerup','pointerleave','pointercancel'].forEach(ev => cashOutBtn.addEventListener(ev, endCashHold));
-window.addEventListener('keydown', (e)=>{ if(e.code === 'KeyC' && !e.repeat && document.activeElement !== nameInput && document.activeElement !== buyinInput) beginCashHold(); });
+window.addEventListener('keydown', (e)=>{ if(e.code === 'KeyC' && !e.repeat && !(document.activeElement && document.activeElement.tagName === 'INPUT')) beginCashHold(); });
 window.addEventListener('keyup', (e)=>{ if(e.code === 'KeyC') endCashHold(); });
 window.addEventListener('blur', endCashHold);
 cashoutMenuBtn.addEventListener('click', ()=> goToMenu(cashoutScreen));
@@ -3141,8 +3220,9 @@ function renderWalletPop(){
   }
 }
 function placeWalletPop(){
-  const r = solConnectBtn.getBoundingClientRect(), h = walletPop.offsetHeight, below = innerHeight - r.bottom;
+  const r = solConnectBtn.getBoundingClientRect();
   walletPop.style.width = Math.max(260, r.width) + 'px';
+  const h = walletPop.offsetHeight, below = innerHeight - r.bottom;
   walletPop.style.left = Math.max(8, Math.min(r.left, innerWidth - walletPop.offsetWidth - 8)) + 'px';
   walletPop.style.top = (below >= h + 14 || r.top < h + 14 ? Math.min(r.bottom + 8, Math.max(8, innerHeight - h - 8)) : r.top - h - 8) + 'px';
 }
@@ -3164,6 +3244,7 @@ function solToast(text){
 function solSetNote(text, isErr){
   solNote.textContent = text;
   solNote.classList.toggle('err', !!isErr);
+  solNote.classList.toggle('sol-hidden', !text);
 }
 function solIsMain(){ return SOL.network === 'mainnet-beta'; }
 
@@ -3193,7 +3274,7 @@ document.querySelectorAll('.buyin-chips button').forEach(b => b.addEventListener
   const credits = Number(b.dataset.buyin);
   buyinInput.value = buyinInSol ? +(credits / SOL.rate).toFixed(4) : credits;
 }));
-function solIdleNote(){ return (solIsMain() ? '' : 'Devnet only · ') + 'connect to play with deposited SOL'; }
+function solIdleNote(){ return ''; } // nothing to say until something happens
 /** Words that differ between play-money devnet and real mainnet. */
 function solApplyNetwork(network){
   if(network) SOL.network = network;
@@ -3232,7 +3313,7 @@ function solUpdateUI(){
     solNote.textContent = SOL.paused ? 'Buy-ins and withdrawals are paused for a moment. Your balance is safe.' : '';
     solNote.classList.toggle('err', SOL.paused);
   }
-  solNote.classList.toggle('sol-hidden', on && !SOL.paused);
+  solNote.classList.toggle('sol-hidden', !solNote.textContent);
   syncBuyinField();
   document.querySelector('.co-icon').textContent = cashSym();
   const rakeNote = document.getElementById('rakeNote');
@@ -3241,7 +3322,8 @@ function solUpdateUI(){
   if(rake > 0) rakeNote.textContent = 'House fee: ' + rake + '% of your profit when you cash out. Nothing if you cash out at your buy-in or less.';
   solPanel.classList.toggle('sol-hidden', !on);
   document.getElementById('walletLabel').textContent = on ? 'Wallet Balance' : 'Your Earnings';
-  document.getElementById('walletSub').textContent = on ? (solIsMain() ? 'SOL held by the game server' : 'Devnet SOL held by the game server') : (SOL.demo ? 'Demo balance (play money)' : 'Practice balance, saved on this device');
+  document.getElementById('walletSub').textContent = on ? (solIsMain() ? 'SOL held by the game server' : 'Devnet SOL held by the game server') : (SOL.demo ? 'Demo balance (play money)' : '');
+  document.getElementById('walletSub').classList.toggle('sol-hidden', !on && !SOL.demo);
   if(on){
     document.getElementById('solBalance').textContent = SOL.sol.toFixed(4) + ' SOL';
     // On devnet this row shows the play-money dollars. On mainnet it is hidden: the SOL line above is the truth.
@@ -3545,7 +3627,7 @@ function setupDemo(){
   try{ const f = localStorage.getItem('sp_demo_frame'); if(f && FRAME_SHAPES[f] !== undefined) frameShape = f; }catch(e){}
   setFrameShape(frameShape);
   demoPanel.hidden = PUBLIC_DEMO; demoBadge.hidden = !demoBadgeToggle.checked; // the controls are for the owner's computer only
-  const sub = document.getElementById('walletSub'); if(sub) sub.textContent = 'Demo balance (play money)';
+  const sub = document.getElementById('walletSub'); if(sub){ sub.textContent = 'Demo balance (play money)'; sub.classList.remove('sol-hidden'); }
   if(!PUBLIC_DEMO) fetch('/api/demo').then(r => r.json()).then(d => {
     document.getElementById('demoBots').value = d.bots;
     const near = (sel, v) => { let best = sel.options[0].value, gap = Infinity; for(const o of sel.options){ const g = Math.abs(Number(o.value) - v); if(g < gap){ gap = g; best = o.value; } } sel.value = best; };
@@ -3634,6 +3716,77 @@ wallet = loadWallet();
 history = loadHistory();
 renderWalletUI();
 solInit();
+(function(){ // the PnL history window
+  const modal = document.getElementById('pnlModal');
+  document.getElementById('pnlBtn').addEventListener('click', ()=>{ renderPnl(); modal.classList.remove('hidden'); });
+  modal.addEventListener('click', (e)=>{ if(e.target === modal || e.target.hasAttribute('data-pnl-close')) modal.classList.add('hidden'); });
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') modal.classList.add('hidden'); });
+})();
+(function(){ // global chat: asks for new messages every few seconds while it is open
+  const panel = document.getElementById('chatPanel'), btn = document.getElementById('chatBtn'), list = document.getElementById('chatList');
+  const form = document.getElementById('chatForm'), input = document.getElementById('chatInput'), warn = document.getElementById('chatWarn');
+  const GAP = 5000;
+  let last = 0, timer = null, warnTimer = null, sentAt = 0, busy = false, sending = false;
+  const seen = new Set();
+  function add(m){
+    if(seen.has(m.id)) return;
+    seen.add(m.id);
+    const empty = list.querySelector('.chat-empty'); if(empty) empty.remove();
+    const row = document.createElement('div'), who = document.createElement('b');
+    row.className = 'chat-msg'; who.textContent = m.name; // text only, so nothing typed here can become part of the page
+    row.append(who, document.createTextNode(m.text));
+    list.appendChild(row);
+    while(list.children.length > 60) list.firstChild.remove();
+  }
+  async function poll(){
+    if(busy || panel.classList.contains('hidden') || document.hidden) return;
+    busy = true;
+    try{
+      const r = await fetch('/api/chat?after=' + last);
+      if(r.ok){
+        const d = await r.json();
+        if(d.last < last){ seen.clear(); list.textContent = ''; } // the server restarted
+        const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+        d.messages.forEach(add); last = d.last;
+        if(!list.children.length) list.innerHTML = '<div class="chat-empty">No messages yet. Say hi.</div>';
+        if(atBottom) list.scrollTop = list.scrollHeight;
+      }
+    }catch(e){ /* try again on the next round */ }
+    busy = false;
+  }
+  function say(text){
+    warn.textContent = text; warn.classList.remove('hidden');
+    clearTimeout(warnTimer); warnTimer = setTimeout(()=> warn.classList.add('hidden'), 3000);
+  }
+  const tooSoon = ms => say('You can send one message every 5 seconds. Wait ' + Math.ceil(ms / 1000) + 's.');
+  function open(){
+    panel.classList.remove('hidden'); btn.setAttribute('aria-expanded', 'true');
+    poll(); clearInterval(timer); timer = setInterval(poll, 2500);
+    input.focus({ preventScroll:true });
+  }
+  function close(){ panel.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); clearInterval(timer); }
+  btn.addEventListener('click', ()=> panel.classList.contains('hidden') ? open() : close());
+  document.getElementById('chatClose').addEventListener('click', close);
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') close(); });
+  // leaving the menu for a game closes it
+  new MutationObserver(()=>{ if(startScreen.classList.contains('hidden')) close(); }).observe(startScreen, { attributes:true, attributeFilter:['class'] });
+  form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const text = input.value.trim();
+    if(!text || sending) return;
+    const wait = sentAt + GAP - Date.now();
+    if(wait > 0){ tooSoon(wait); return; } // what was typed stays in the box
+    sending = true;
+    try{
+      const r = await fetch('/api/chat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name: nameInput.value.trim(), text }) });
+      const d = await r.json().catch(()=>({}));
+      if(r.ok){ sentAt = Date.now(); input.value = ''; warn.classList.add('hidden'); add(d.message); list.scrollTop = list.scrollHeight; }
+      else if(r.status === 429) tooSoon(d.retryMs || GAP);
+      else say(d.error || 'Could not send. Try again.');
+    }catch(err){ say('Could not send. Check your connection.'); }
+    sending = false;
+  });
+})();
 if(PUBLIC_DEMO){ // the /demo page: play money against bots, no wallet
   if(!(wallet >= CFG.DEFAULT_BUYIN)){ wallet = PUBLIC_DEMO_FUNDS; saveWallet(); }
   setupDemo(); renderWalletUI();

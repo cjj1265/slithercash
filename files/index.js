@@ -206,6 +206,24 @@ function readJson(req, limit) {
 
 function balanceBody(b) { return { sol: b.sol, credits: b.credits }; }
 
+/* ============================== Global chat ============================== */
+// Kept in memory only: the last few messages, gone on a restart. One message per address every few seconds.
+const CHAT_GAP_MS = 5000, CHAT_KEEP = 60, CHAT_MAX_LEN = 200;
+const chatLog = []; // { id, name, text, ts }
+let chatSeq = 0;
+const chatLast = new Map(); // address -> when it last posted
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, ts] of chatLast) if (now - ts > CHAT_GAP_MS) chatLast.delete(ip);
+}, 60000).unref();
+
+/** One line of plain text. The page shows it as text, never as markup. */
+function cleanChat(raw) {
+  if (typeof raw !== 'string') return '';
+  const s = raw.replace(/[\p{Cc}\p{Zl}\p{Zp}\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, CHAT_MAX_LEN).join('');
+}
+
 /**
  * Routes:
  *   GET  /api/login-challenge?publicKey=   -> { message, nonce }          (sign `message` with the wallet)
@@ -223,7 +241,7 @@ async function handleApi(req, res) {
   try {
     const url = new URL(req.url, 'http://localhost');
     const route = req.method + ' ' + url.pathname;
-    const known = ['GET /api/config', 'GET /api/online', 'GET /api/login-challenge', 'POST /api/login', 'GET /api/player-deposit-address', 'GET /api/player-balance', 'POST /api/check-deposit', 'POST /api/withdraw', 'GET /api/skins', 'POST /api/buy-skin', 'POST /api/post-win', 'GET /api/demo', 'POST /api/demo'];
+    const known = ['GET /api/config', 'GET /api/online', 'GET /api/login-challenge', 'POST /api/login', 'GET /api/player-deposit-address', 'GET /api/player-balance', 'POST /api/check-deposit', 'POST /api/withdraw', 'GET /api/skins', 'POST /api/buy-skin', 'POST /api/post-win', 'GET /api/demo', 'POST /api/demo', 'GET /api/chat', 'POST /api/chat'];
     if (!known.includes(route)) { sendJson(res, 404, { error: 'Not found.' }); return; }
 
     // Public and harmless: lets the page say "Devnet" or not before anyone connects a wallet.
@@ -250,6 +268,28 @@ async function handleApi(req, res) {
     if (route === 'GET /api/online') {
       if (rateLimited('online', clientIp(req), 30, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
       sendJson(res, 200, { online: countPlayers() });
+      return;
+    }
+    if (route === 'GET /api/chat') {
+      if (rateLimited('chatread', clientIp(req), 120, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
+      const after = Number(url.searchParams.get('after')) || 0;
+      // A number from before a restart is higher than anything here: send the lot.
+      sendJson(res, 200, { last: chatSeq, messages: after > chatSeq ? chatLog : chatLog.filter((m) => m.id > after) });
+      return;
+    }
+    if (route === 'POST /api/chat') {
+      // Only this site's own pages may post, so another website cannot make its visitors speak here.
+      if (!verifyWsOrigin(req) || !String(req.headers['content-type'] || '').startsWith('application/json')) { sendJson(res, 403, { error: 'Forbidden' }); return; }
+      const body = await readJson(req, 2048);
+      const text = cleanChat(body.text);
+      if (!text) { sendJson(res, 400, { error: 'Type a message first.' }); return; }
+      const ip = clientIp(req), now = Date.now(), wait = (chatLast.get(ip) || 0) + CHAT_GAP_MS - now;
+      if (wait > 0) { sendJson(res, 429, { error: 'You can send one message every 5 seconds.', retryMs: wait }); return; }
+      chatLast.set(ip, now);
+      const message = { id: ++chatSeq, name: cleanName(body.name), text, ts: now };
+      chatLog.push(message);
+      if (chatLog.length > CHAT_KEEP) chatLog.shift();
+      sendJson(res, 200, { message });
       return;
     }
     if (!wallet.isEnabled()) throw new wallet.WalletError('wallet_disabled', 'Solana wallet is not configured on this server', 503);
