@@ -664,9 +664,10 @@
   #startScreen{ flex-direction:column; }
   #startScreen .panel{ box-shadow:none; max-height:calc(var(--fh) - 170px); }
   #startScreen .menu-logo{ position:static; margin:0 0 26px; font-size:56px; line-height:1; white-space:nowrap; }
-  #startScreen .brand-row{ top:22px; height:40px; }
+  #startScreen::before{ content:""; position:absolute; left:0; right:0; top:0; height:68px; background:#0e1311; border-bottom:1px solid rgba(255,255,255,0.08); }
+  #startScreen .brand-row{ top:14px; height:40px; z-index:4; }
   #startScreen .panel .name-wrap + .buyin-wrap{ margin-top:16px; }
-  .top-right{ position:absolute; top:22px; right:24px; z-index:4; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+  .top-right{ position:absolute; top:14px; right:24px; z-index:4; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
   .bal-pill{ display:flex; align-items:center; gap:9px; height:40px; padding:0 15px; border-radius:11px; background:rgba(255,255,255,0.035); }
   #startScreen .bal-pill .wallet-label{ font-size:0; gap:0; letter-spacing:0; } /* just the wallet icon; the words stay for screen readers */
   #startScreen .bal-pill #walletAmount{ font-size:17px; }
@@ -679,12 +680,12 @@
     background:linear-gradient(170deg, #1b2326, #12181a); border:1px solid rgba(240,194,74,0.25); }
   #startScreen .acct:not(.open) .sol-panel{ display:none; }
   #startScreen .acct .wallet-sub{ margin:0 0 8px; }
-  #startScreen .top-right #solNote{ position:absolute; right:0; top:46px; margin:0; max-width:300px; text-align:right; }
+  #startScreen .top-right #solNote{ position:absolute; right:0; top:60px; margin:0; max-width:300px; text-align:right; }
   @media (max-width:700px){
     .top-right{ top:14px; right:12px; gap:7px; }
     #startScreen .top-right .pnl-btn{ padding:0 11px; }
     .top-right .pnl-btn span{ display:none; }
-    #startScreen .brand-row{ top:64px; left:14px; height:auto; }
+    #startScreen .brand-row{ top:80px; left:14px; height:auto; }
     #startScreen .choose-snake-btn span{ display:none; }
     .demo-badge, html.frame .demo-badge{ top:auto; bottom:84px; }
     #startScreen .menu-logo{ font-size:40px; margin-bottom:18px; }
