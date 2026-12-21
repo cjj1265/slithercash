@@ -97,7 +97,8 @@ async function ready(port) { for (let i = 0; i < 60; i++) { const r = await requ
   const n = start(8934, {});
   check('normal server starts', await ready(8934), n.out());
   check('it does not say demo', (await request(8934, 'GET', '/api/config')).json.demo === false);
-  check('the demo controls do not exist', (await request(8934, 'GET', '/api/demo')).status === 404 && (await request(8934, 'POST', '/api/demo', { bots: 5 })).status === 404);
+  const pubd = await request(8934, 'GET', '/api/demo');
+  check('a normal server only offers the public demo world to the controls (20 bots, not the 40-bot practice world)', pubd.status === 200 && pubd.json.bots === 20, pubd);
   n.child.kill();
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -307,7 +307,13 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const demoOut = await wsCashout(sneaky);
   check('a demo cash-out pays nothing into the wallet', demoOut && demoOut.net === undefined && near((await balanceOf(pidA)).sol, balBefore), demoOut);
   check('demo players are left out of the online count', (await http_('GET', '/api/online')).json.online === 0);
-  check('the bot controls stay off on a real server', (await http_('POST', '/api/demo', { bots: 0 })).status === 404);
+  // the demo's mod menu works on the public demo world only, with limits
+  const dc = await http_('POST', '/api/demo', { bots: 5, botScale: 2 });
+  check('the mod menu changes the public demo bots', dc.status === 200 && dc.json.bots === 5 && dc.json.botScale === 2, dc);
+  check('the mod menu caps the bot count', (await http_('POST', '/api/demo', { bots: 9999 })).json.bots === 40);
+  check('another website cannot use the mod menu', (await http_('POST', '/api/demo', { bots: 1 }, { Origin: 'https://evil.example' })).status === 403);
+  check('the mod menu reset restores the defaults', (await http_('POST', '/api/demo', { reset: true })).json.bots === 20);
+  check('the mod menu never touches the real maps', (await http_('GET', '/api/online')).json.online === 0);
   guest.ws.close(); sneaky.ws.close();
 
   const evil = await wsOpen(pidA, 5, '<img src=x onerror=alert(1)>');
