@@ -86,7 +86,9 @@ const worlds = [realWorlds[0], practiceWorld];
 // code ever touches, so nothing in it can reach the real maps or a balance. It only runs while someone is in it, and it
 // takes a limited number of players, so it cannot slow the real game down. (On `npm run demo` the practice world is it.)
 const PUBLIC_DEMO_MAX_PLAYERS = 20;
-const publicDemoWorld = DEMO_MODE ? null : new GameWorld({ bots: 20, botScale: 3, radius: 1800, ambientOrbs: 450 });
+const PUBLIC_DEMO_DEFAULTS = { bots: 20, botScale: 3, radius: 1800, ambientOrbs: 450 };
+const PUBLIC_DEMO_MAX_BOTS = 40; // visitors can change the bots, but not past what the server can carry
+const publicDemoWorld = DEMO_MODE ? null : new GameWorld(PUBLIC_DEMO_DEFAULTS);
 /** The first real map with room, or null when every map is full. */
 function realWorldWithRoom() { for (const w of realWorlds) if (w.playerCount() < MAX_PLAYERS_PER_MAP) return w; return null; }
 /** A real map for a new player: one with room, else a new map if the limit allows, else null. */
@@ -249,19 +251,31 @@ async function handleApi(req, res) {
       sendJson(res, 200, { enabled: wallet.isEnabled(), network: wallet.getNetwork(), creditsPerSol: wallet.CREDITS_PER_SOL, paused: wallet.isEnabled() ? wallet.isPaused() : false, skinPrices: wallet.getSkinPrices(), winsEnabled: wins.enabled(), demo: DEMO_MODE });
       return;
     }
-    // Demo controls (only exist in DEMO_MODE, which only answers to this computer): how many bots, how big, how big the arena.
+    // Demo controls: how many bots, how big, how big the arena. On `npm run demo` they change the practice world on this
+    // computer. On the live site they change only the public /demo world, which is shared by everyone in it, so they are
+    // capped, limited per visitor, and never wipe the snakes already playing. No real-money map is ever touched.
     if (route === 'GET /api/demo' || route === 'POST /api/demo') {
-      if (!DEMO_MODE) { sendJson(res, 404, { error: 'Not found.' }); return; }
+      const dw = DEMO_MODE ? practiceWorld : publicDemoWorld;
+      let resetDone = false;
       if (route === 'POST /api/demo') {
+        if (!DEMO_MODE) {
+          if (!verifyWsOrigin(req) || !String(req.headers['content-type'] || '').startsWith('application/json')) { sendJson(res, 403, { error: 'Forbidden' }); return; }
+          if (rateLimited('democtl', clientIp(req), 12, 60000)) throw new wallet.WalletError('rate_limited', 'Slow down a little.', 429);
+        }
         const body = await readJson(req, 1024);
-        if (body.reset === true) { practiceWorld.resetAll(DEMO_DEFAULTS); sendJson(res, 200, { bots: practiceWorld.botCount, botScale: practiceWorld.botScale, radius: practiceWorld.radius, reset: true }); return; }
-        const count = clampNum(body.bots, 0, 80, practiceWorld.botCount);
-        const scale = clampNum(body.botScale, 0.5, 6, practiceWorld.botScale);
-        const radius = clampNum(body.radius, 1200, 3700, practiceWorld.pendingRadius || practiceWorld.radius);
-        practiceWorld.setBots(Math.round(count), scale);
-        if (Math.abs(radius - practiceWorld.radius) > 1) practiceWorld.setRadius(radius);
+        if (body.reset === true) {
+          resetDone = true;
+          if (DEMO_MODE) practiceWorld.resetAll(DEMO_DEFAULTS);
+          else { dw.setBots(PUBLIC_DEMO_DEFAULTS.bots, PUBLIC_DEMO_DEFAULTS.botScale); dw.setRadius(PUBLIC_DEMO_DEFAULTS.radius); }
+        } else {
+          const count = clampNum(body.bots, 0, DEMO_MODE ? 80 : PUBLIC_DEMO_MAX_BOTS, dw.botCount);
+          const scale = clampNum(body.botScale, 0.5, DEMO_MODE ? 6 : 5, dw.botScale);
+          const radius = clampNum(body.radius, 1200, 3700, dw.pendingRadius || dw.radius);
+          dw.setBots(Math.round(count), scale);
+          if (Math.abs(radius - dw.radius) > 1) dw.setRadius(radius);
+        }
       }
-      sendJson(res, 200, { bots: practiceWorld.botCount, botScale: practiceWorld.botScale, radius: practiceWorld.pendingRadius || practiceWorld.radius });
+      sendJson(res, 200, { bots: dw.botCount, botScale: dw.botScale, radius: dw.pendingRadius || dw.radius, reset: resetDone || undefined });
       return;
     }
     // Public: the "playing now" counter on the main screen. Just a number, no names or balances.

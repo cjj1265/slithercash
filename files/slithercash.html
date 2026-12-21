@@ -3663,9 +3663,9 @@ function setupDemo(){
   document.body.classList.add('demo');
   try{ const f = localStorage.getItem('sp_demo_frame'); if(f && FRAME_SHAPES[f] !== undefined) frameShape = f; }catch(e){}
   setFrameShape(frameShape);
-  demoPanel.hidden = PUBLIC_DEMO; demoBadge.hidden = !demoBadgeToggle.checked; // the controls are for the owner's computer only
+  demoPanel.hidden = false; demoBadge.hidden = !demoBadgeToggle.checked;
   const sub = document.getElementById('walletSub'); if(sub){ sub.textContent = 'Demo balance (play money)'; sub.classList.remove('sol-hidden'); }
-  if(!PUBLIC_DEMO) fetch('/api/demo').then(r => r.json()).then(d => {
+  fetch('/api/demo').then(r => r.json()).then(d => {
     document.getElementById('demoBots').value = d.bots;
     const near = (sel, v) => { let best = sel.options[0].value, gap = Infinity; for(const o of sel.options){ const g = Math.abs(Number(o.value) - v); if(g < gap){ gap = g; best = o.value; } } sel.value = best; };
     near(document.getElementById('demoScale'), d.botScale); near(document.getElementById('demoRadius'), d.radius);
@@ -3691,10 +3691,10 @@ document.getElementById('demoApplyBtn').addEventListener('click', async ()=>{
 });
 // Start over: the map and all bots go back to the defaults, and this browser's play-money balance, game history and demo settings are cleared.
 document.getElementById('demoResetBtn').addEventListener('click', async ()=>{
-  if(!confirm('Reset everything? This clears your demo balance and game history and puts the map and bots back to the defaults.')) return;
+  if(!confirm(PUBLIC_DEMO ? 'Reset everything? This clears your demo balance and game history and puts the bots and arena back to the defaults for everyone on this page.' : 'Reset everything? This clears your demo balance and game history and puts the map and bots back to the defaults.')) return;
   try{
     await solApi('/api/demo', { method: 'POST', body: JSON.stringify({ reset: true }) });
-    try{ localStorage.removeItem('sc_wallet_v1'); localStorage.removeItem('sc_history_v1'); }catch(e){}
+    try{ localStorage.removeItem(STORE.wallet); localStorage.removeItem(STORE.history); }catch(e){}
     location.reload();
   }catch(e){ demoSay(e.message); }
 });
