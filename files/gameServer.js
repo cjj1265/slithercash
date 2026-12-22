@@ -53,7 +53,7 @@ const CFG = {
   MIN_PLAY_SEC: process.env.MIN_PLAY_SECONDS !== undefined ? Number(process.env.MIN_PLAY_SECONDS) : 10,
 };
 
-const SKIN_COUNT = 10; // must match client's SKINS.length (and SKIN_TIERS in solanaWallet.js)
+const SKIN_COUNT = 28; // must match client's SKINS.length (and SKIN_TIERS in solanaWallet.js)
 const BOOST_BURN = 1.4; // length a snake burns per boost tick
 // Orbs just ahead of a head drift into its mouth. Where an orb is changes; what it is worth never does.
 const PULL_REACH = 42;        // how far beyond the mouth the pull reaches
