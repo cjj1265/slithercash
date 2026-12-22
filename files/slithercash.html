@@ -710,10 +710,16 @@
   .top-list{ list-style:none; margin:14px 0 0; padding:0; text-align:left; }
   .top-list li{ display:flex; align-items:center; gap:11px; padding:6px 4px; border-top:1px solid var(--hairline); font-size:13.5px; font-weight:700; color:var(--white-muted); }
   .top-list li:first-child{ border-top:0; }
-  .top-list i{ font-style:normal; width:24px; height:24px; flex-shrink:0; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:11.5px; background:rgba(255,255,255,0.07); }
-  .top-list li:nth-child(-n+3) i{ background:rgba(240,194,74,0.22); color:var(--gold-bright); }
+  .top-list li > i{ font-style:normal; width:24px; height:24px; flex-shrink:0; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:11.5px; background:rgba(255,255,255,0.07); }
+  .top-list li:nth-child(-n+3) > i{ background:rgba(240,194,74,0.22); color:var(--gold-bright); }
   .top-list b{ margin-left:auto; color:var(--gold-bright); font-variant-numeric:tabular-nums; }
   .top-list li.open{ color:var(--dim); font-weight:500; }
+
+  :root{ --sol-logo:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20208%201932%201515%27%3E%3ClinearGradient%20id%3D%27g%27%20gradientUnits%3D%27userSpaceOnUse%27%20x1%3D%27360%27%20y1%3D%271900%27%20x2%3D%271570%27%20y2%3D%2730%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23dc1fff%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%2300ffa3%27%2F%3E%3C%2FlinearGradient%3E%3Cpath%20fill%3D%27url(%23g)%27%20d%3D%27M313%20228Q332%20209%20360%20209H1900C1930%20209%201944%20243%201923%20263L1619%20567Q1600%20586%201573%20586H31C3%20586-12%20552%209%20532ZM9%20828C-12%20808%203%20774%2031%20774H1573Q1600%20774%201619%20793L1923%201097C1944%201117%201930%201151%201901%201151H358Q332%201151%20313%201132ZM313%201365Q332%201346%20358%201346H1900C1930%201346%201944%201380%201923%201400L1619%201704Q1600%201723%201573%201723H31C3%201723-12%201689%209%201669Z%27%2F%3E%3C%2Fsvg%3E"); }
+  .solm{ display:inline-block; width:.9em; height:.71em; margin-right:.2em; background:var(--sol-logo) center/100% 100% no-repeat; }
+  .co-icon .solm, .buyin-sym .solm{ margin:0; }
+  .coin-badge.sol{ background:#000 var(--sol-logo) center/18px 14px no-repeat; }
+  .coin-badge.sol svg{ display:none; }
 </style>
 </head>
 <body>
@@ -1342,7 +1348,19 @@ function toDollars(length){ return length / CFG.LEN_PER_DOLLAR; }
 /* Game values are "credits". Practice play, and everything on devnet, shows them as play-money dollars.
    With a wallet connected on MAINNET they are real SOL, so they are shown as SOL (1 SOL = SOL.rate credits)
    and never as a dollar figure the page cannot know. */
-function realMoney(){ return solIsMain() && SOL.connected; }
+function realMoney(){ return solIsMain() && !SOL.demo && !PUBLIC_DEMO; }
+/* Puts an amount on the page, with the Solana logo wherever the text has the SOL sign. */
+function showMoney(el, text){
+  if(el.dataset.money === text && el.querySelector('.solm')) return; // already showing it
+  el.dataset.money = text;
+  el.textContent = '';
+  text.split('◎').forEach((part, i)=>{
+    if(i){ const mark = document.createElement('i'); mark.className = 'solm'; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'SOL'); el.append(mark); }
+    if(part) el.append(part);
+  });
+}
+/* The same amount for a pop-up box, which cannot show a picture. */
+const inWords = (text)=> text.includes('◎') ? text.replace('◎', '') + ' SOL' : text;
 function cashSym(){ return realMoney() ? '◎' : '$'; }
 function cashNum(credits){ return realMoney() ? (credits / SOL.rate).toFixed(3) : credits.toFixed(2); }
 function fmtCash(credits){ return cashSym() + cashNum(credits); }
@@ -1428,7 +1446,7 @@ function pushHistory(entry){
 }
 function renderWalletUI(){
   const amt = document.getElementById('walletAmount');
-  if(amt) amt.textContent = fmtCash(SOL.connected ? SOL.credits : wallet);
+  if(amt) showMoney(amt, fmtCash(SOL.connected ? SOL.credits : realMoney() ? 0 : wallet)); // the saved play money is not yours on the real site
   renderPnl();
 }
 /** The history window: totals on top, then every game kept on this device, newest first. */
@@ -1439,14 +1457,14 @@ function renderPnl(){
   const tone = n => n > 0.004 ? 'pos' : n < -0.004 ? 'neg' : '';
   const total = history.reduce((t, h) => t + h.net, 0);
   const net = document.getElementById('pnlNet');
-  net.textContent = signed(total); net.className = tone(total);
+  showMoney(net, signed(total)); net.className = tone(total);
   document.getElementById('pnlWins').textContent = history.filter(h => h.net > 0.004).length;
   document.getElementById('pnlLosses').textContent = history.filter(h => h.net < -0.004).length;
   list.textContent = '';
   if(history.length === 0){ list.innerHTML = '<div class="pnl-empty">No games played yet. Your wins and losses will show up here.</div>'; return; }
   history.forEach(h => {
     const row = document.createElement('div'); row.className = 'pnl-row';
-    const cell = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; row.appendChild(s); };
+    const cell = (cls, text) => { const s = document.createElement('span'); s.className = cls; showMoney(s, text); row.appendChild(s); };
     const won = h.net > 0.004, lost = h.net < -0.004;
     cell('pnl-tag ' + tone(h.net), won ? 'Win' : lost ? 'Loss' : 'Even');
     cell('pnl-move', fmtCash(h.buyin) + ' \u2192 ' + fmtCash(h.result));
@@ -1726,7 +1744,7 @@ function animateCountUp(el, from, to, duration){
   function step(t){
     const p = clamp((t-start)/duration, 0, 1);
     const v = from + (to-from)*easeOutCubic(p);
-    el.textContent = fmtCash(v);
+    showMoney(el, fmtCash(v));
     if(p<1) requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
@@ -2319,9 +2337,10 @@ function drawMinimap(){
 let hudAccum = 0;
 function updateHUDAndLeaderboard(dt){
   hudAccum += dt;
-  cashSymEl.textContent = cashSym();
+  cashSymEl.textContent = realMoney() ? '' : '$'; // on the real site the coin beside it is the SOL logo
+  document.querySelector('.coin-badge').classList.toggle('sol', realMoney());
   cashValue.textContent = cashNum(toDollars(player.length));
-  if(!cashOutBtn.classList.contains('armed')){ cashOutAmount.textContent = fmtMoney(player.length); }
+  if(!cashOutBtn.classList.contains('armed')){ showMoney(cashOutAmount, fmtMoney(player.length)); }
 
   if(hudAccum < 0.25) return;
   hudAccum = 0;
@@ -2346,7 +2365,7 @@ function leaderboardRow(rank, name, money, isMe){
   if(isMe) li.className = 'me';
   const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = rank;
   const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = name;
-  const mo = document.createElement('span'); mo.textContent = money;
+  const mo = document.createElement('span'); showMoney(mo, money);
   li.appendChild(rk); li.appendChild(nm); li.appendChild(mo);
   return li;
 }
@@ -2464,8 +2483,8 @@ function refreshSkinAction(){
     else skinActionBtn.textContent = 'Use this snake';
   } else {
     const p = skinPrices[s.tier];
-    skinPriceNote.textContent = solPrice(p) + ' · cosmetic only';
-    skinActionBtn.textContent = SOL.connected ? 'Buy for ' + solPrice(p) : 'Connect wallet to buy';
+    showMoney(skinPriceNote, solPrice(p) + ' · cosmetic only');
+    showMoney(skinActionBtn, SOL.connected ? 'Buy for ' + solPrice(p) : 'Connect wallet to buy');
   }
 }
 skinActionBtn.addEventListener('click', async ()=>{
@@ -2474,8 +2493,8 @@ skinActionBtn.addEventListener('click', async ()=>{
   if(skinOwned(i)){ equipSkin(i); refreshSkinAction(); return; }
   if(!SOL.connected){ await solConnect(); refreshSkinAction(); return; }
   const price = skinPrices[SKINS[i].tier];
-  if(SOL.sol + 1e-9 < price){ skinMsg.textContent = 'Not enough balance. Deposit SOL first (you have ' + solPrice(SOL.sol) + ').'; return; }
-  if(!confirm('Buy this skin for ' + solPrice(price) + ' from your balance?')) return;
+  if(SOL.sol + 1e-9 < price){ showMoney(skinMsg, 'Not enough balance. Deposit SOL first (you have ' + solPrice(SOL.sol) + ').'); return; }
+  if(!confirm('Buy this skin for ' + inWords(solPrice(price)) + ' from your balance?')) return;
   skinActionBtn.disabled = true; skinActionBtn.textContent = 'Buying…';
   try{
     const r = await solApi('/api/buy-skin', { method: 'POST', body: JSON.stringify({ skin: i }) });
@@ -2990,7 +3009,7 @@ function finalizeNetDeathScreen(){
 /* Drawn in the browser from numbers the page already has (nothing is sent to the server). Amounts are in SOL
    on mainnet and play money otherwise. */
 // Amount as separate pieces (sign, symbol, number) so the symbol can be drawn with room around it.
-// sym: 'sol' (a drawn ring), '$' or null (no symbol).
+// sym: 'sol' (the Solana logo), '$' or null (no symbol).
 function cardParts(credits, signed){
   const real = realMoney();
   const v = Math.abs(real ? credits / SOL.rate : credits);
@@ -3003,6 +3022,16 @@ function cardParts(credits, signed){
   return { sign: signed ? (credits < 0 ? '-' : '+') : '', sym: real ? 'sol' : '$', num: t };
 }
 
+/* The Solana logo, `w` wide and centred on (cx, cy). */
+const SOL_PATHS = ["M313 228Q332 209 360 209H1900C1930 209 1944 243 1923 263L1619 567Q1600 586 1573 586H31C3 586-12 552 9 532Z","M9 828C-12 808 3 774 31 774H1573Q1600 774 1619 793L1923 1097C1944 1117 1930 1151 1901 1151H358Q332 1151 313 1132Z","M313 1365Q332 1346 358 1346H1900C1930 1346 1944 1380 1923 1400L1619 1704Q1600 1723 1573 1723H31C3 1723-12 1689 9 1669Z"];
+function drawSolMark(c, cx, cy, w){
+  c.save();
+  c.translate(cx - w / 2, cy); c.scale(w / 1932, w / 1932); c.translate(0, -966);
+  const g = c.createLinearGradient(360, 1900, 1570, 30); g.addColorStop(0, '#dc1fff'); g.addColorStop(1, '#00ffa3');
+  c.fillStyle = g;
+  for(const d of SOL_PATHS) c.fill(new Path2D(d));
+  c.restore();
+}
 function measureAmount(c, p, size){
   const gap = size * 0.16;
   const wSign = p.sign ? c.measureText(p.sign).width + gap : 0;
@@ -3018,10 +3047,7 @@ function drawAmount(c, p, x, baseY, font, size, color, align){
   let cx = align === 'center' ? x - measureAmount(c, p, size) / 2 : x;
   if(p.sign){ c.fillText(p.sign, cx, baseY); cx += wSign; }
   if(p.sym === 'sol'){
-    const r = d / 2, cy = baseY - size * 0.35, lw = Math.max(2, size * 0.08);
-    c.strokeStyle = color; c.lineWidth = lw;
-    c.beginPath(); c.arc(cx + r, cy, r - lw / 2, 0, Math.PI * 2); c.stroke();
-    c.beginPath(); c.arc(cx + r, cy, r * 0.36, 0, Math.PI * 2); c.fill();
+    drawSolMark(c, cx + d / 2, baseY - size * 0.35, d);
   } else if(p.sym === '$') c.fillText('$', cx, baseY);
   cx += wSym + (p.sym ? gap : 0);
   c.fillText(p.num, cx, baseY);
@@ -3092,11 +3118,12 @@ const FACE_LAYERS = {
     c.font = 'italic 900 ' + hs + 'px ' + EXO;
     const groupW = coinD + coinGap + measureAmount(c, headNum, hs), gx = MID - groupW / 2, midY = barY + barH / 2;
     c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 7;
-    c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2 - 3.5, 0, Math.PI * 2); c.stroke();
     if(head.sym === 'sol'){
-      c.lineWidth = 6; c.beginPath(); c.arc(gx + coinD / 2, midY, 15, 0, Math.PI * 2); c.stroke();
-      c.beginPath(); c.arc(gx + coinD / 2, midY, 5.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#000'; c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2, 0, Math.PI * 2); c.fill();
+      drawSolMark(c, gx + coinD / 2, midY, 46);
+      c.fillStyle = ink;
     } else {
+      c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2 - 3.5, 0, Math.PI * 2); c.stroke();
       c.font = '800 46px ' + SG; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', gx + coinD / 2, midY + 2);
     }
     drawAmount(c, headNum, gx + coinD + coinGap, midY + hs * 0.35, 'italic 900 ' + hs + 'px ' + EXO, hs, ink, 'left');
@@ -3285,11 +3312,11 @@ async function startGame(){
   buyinInput.value = buyinInSol ? +(buyin / SOL.rate).toFixed(4) : buyin;
 
   if(SOL.connected && SOL.limits && buyin > SOL.limits.maxBuyin + 1e-9){
-    alert('The maximum buy-in right now is ' + fmtCash(SOL.limits.maxBuyin) + '.');
+    alert('The maximum buy-in right now is ' + inWords(fmtCash(SOL.limits.maxBuyin)) + '.');
     return;
   }
   if(SOL.connected && buyin > SOL.credits + 1e-9){
-    alert('Not enough balance for a ' + fmtCash(buyin) + ' buy-in. You have ' + fmtCash(SOL.credits) + '. Deposit SOL first.');
+    alert('Not enough balance for a ' + inWords(fmtCash(buyin)) + ' buy-in. You have ' + inWords(fmtCash(SOL.credits)) + '. Deposit SOL first.');
     return;
   }
 
@@ -3566,14 +3593,14 @@ function syncBuyinField(){
     buyinInput.value = want ? +(credits / SOL.rate).toFixed(4) : credits;
   }
   const maxCredits = (SOL.connected && SOL.limits) ? SOL.limits.maxBuyin : CFG.MAX_BUYIN;
-  sym.textContent = want ? '◎' : '$';
+  showMoney(sym, want ? '◎' : '$');
   buyinInput.min = want ? CFG.MIN_BUYIN / SOL.rate : CFG.MIN_BUYIN;
   buyinInput.max = want ? maxCredits / SOL.rate : maxCredits;
   buyinInput.step = want ? 0.01 : 0.5;
   // The quick-pick buttons follow the box's unit, and any over the current maximum are hidden.
   document.querySelectorAll('.buyin-chips button').forEach(b => {
     const credits = Number(b.dataset.buyin);
-    b.textContent = want ? '◎' + String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, '') : '$' + credits;
+    showMoney(b, want ? '◎' + String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, '') : '$' + credits);
     b.hidden = credits > maxCredits;
   });
 }
@@ -3640,7 +3667,7 @@ function solUpdateUI(){
   }
   solNote.classList.toggle('sol-hidden', !solNote.textContent);
   syncBuyinField();
-  document.querySelector('.co-icon').textContent = cashSym();
+  showMoney(document.querySelector('.co-icon'), cashSym());
   const rakeNote = document.getElementById('rakeNote');
   const rake = on && SOL.limits ? SOL.limits.rakePercent : 0;
   rakeNote.classList.toggle('sol-hidden', !(rake > 0));
@@ -3916,7 +3943,7 @@ function solInit(){
   solApplyNetwork();
   solUpdateUI();
   // Learn the network up front so the menu never says "Devnet" on a real-money server.
-  fetch('/api/config').then(r => r.json()).then(c => { SOL.walletOn = !!c.enabled && !PUBLIC_DEMO; if(c.skinPrices) skinPrices = c.skinPrices; SOL.winsOn = !!c.winsEnabled; if(c.demo) setupDemo(); if(c.creditsPerSol) SOL.rate = c.creditsPerSol; solApplyNetwork(c.network); solUpdateUI(); }).catch(()=>{});
+  fetch('/api/config').then(r => r.json()).then(c => { SOL.walletOn = !!c.enabled && !PUBLIC_DEMO; if(c.skinPrices) skinPrices = c.skinPrices; SOL.winsOn = !!c.winsEnabled; if(c.demo) setupDemo(); if(c.creditsPerSol) SOL.rate = c.creditsPerSol; solApplyNetwork(c.network); solUpdateUI(); renderWalletUI(); }).catch(()=>{});
 }
 
 /* ============================== DEMO MODE (local only) ==============================
@@ -4067,7 +4094,7 @@ solInit();
       const row = document.createElement('li'), rank = document.createElement('i'), name = document.createElement('span'), won = document.createElement('b');
       rank.textContent = i + 1;
       name.textContent = top[i] ? top[i].name : 'Open spot';
-      won.textContent = top[i] ? fmtCash(top[i].earned) : '';
+      showMoney(won, !top[i] ? '' : solIsMain() ? '◎' + (top[i].earned / SOL.rate).toFixed(3) : fmtCash(top[i].earned)); // real winnings, so SOL even when opened from the demo
       if(!top[i]) row.className = 'open';
       row.append(rank, name, won); list.append(row);
     }
