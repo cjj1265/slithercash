@@ -156,6 +156,28 @@ function sign(kp, msg) {
   Date.now = realNow;
   check('codes are saved to disk', !!JSON.parse(fs.readFileSync(data, 'utf8')).referrals.JAKE);
 
+  console.log('\n-- usernames and top earners --');
+  const k1 = Keypair.generate(), k2 = Keypair.generate(), p1 = signIn(k1), p2 = signIn(k2);
+  check('a new wallet has no username', wallet.getUsername(p1).username === null);
+  check('a name over 15 characters is refused', code(() => wallet.setUsername(p1, 'abcdefghijklmnop')) === 'bad_username');
+  check('odd characters are refused', code(() => wallet.setUsername(p1, 'a b<c>')) === 'bad_username');
+  check('a username is saved', wallet.setUsername(p1, 'Charl').username === 'Charl');
+  check('nobody else can take it, in any case', code(() => wallet.setUsername(p2, 'CHARL')) === 'username_taken');
+  check('reserved names are refused', code(() => wallet.setUsername(p2, 'Admin')) === 'username_taken');
+  check('only one change a day', code(() => wallet.setUsername(p1, 'Other')) === 'username_wait');
+  check('the username is what shows', wallet.displayName(p1, 'typed') === 'Charl');
+  check('typing a claimed name does not work', wallet.displayName(p2, 'charl') === 'Player' && wallet.displayName(null, 'Charl') === 'Player');
+  const clock = Date.now;
+  Date.now = () => clock() + 25 * 3600 * 1000;
+  check('it can be changed the next day', wallet.setUsername(p1, 'Other').username === 'Other');
+  Date.now = clock;
+  wallet.settleCashout(p1, 5005, 5);
+  wallet.settleCashout(p1, 1, 5); // a loss does not take away from what was won
+  wallet.settleCashout(p2, 3005, 5);
+  const top = wallet.topEarners();
+  check('top earners are in order, by username or short wallet', top[0].name === 'Other' && near(top[0].earned, 5000 * (1 - expectPct / 100), 1e-6) && top[1].name.includes('…'), top.slice(0, 3));
+  check('no more than ten places', top.length <= 10);
+
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })();

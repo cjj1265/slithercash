@@ -125,7 +125,7 @@ let polling = false;
 
 // Persisted. players[playerId] = { owner, address, lamports, lastSig, needsSweep, createdAt }
 // withdrawals[`${playerId}:${idempotencyKey}`] = { ..., status: pending|sending|completed|refunded }
-let store = { version: 1, players: {}, processedSignatures: [], withdrawals: {}, paused: null, feesLamports: 0, rakeLamports: 0, earningsTakenLamports: 0, settings: {}, banned: {}, skinSalesLamports: 0, referrals: {}, referralHalf: true };
+let store = { version: 1, players: {}, processedSignatures: [], withdrawals: {}, paused: null, feesLamports: 0, rakeLamports: 0, earningsTakenLamports: 0, settings: {}, banned: {}, skinSalesLamports: 0, referrals: {}, referralHalf: true, earnedCounted: true };
 let earningsBusy = false;               // one earnings withdrawal at a time
 const GENESIS_NETWORKS = {
   'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG': 'devnet',
@@ -165,10 +165,25 @@ function loadStore() {
     skinSalesLamports: parsed.skinSalesLamports || 0,
     referrals: parsed.referrals || {},
     referralHalf: true,
+    earnedCounted: true,
   };
+  if (!parsed.earnedCounted) countEarningsFromLedger();
   if (!parsed.referralHalf) for (const r of Object.values(store.referrals)) if (r.sharePercent === 25) r.sharePercent = 50;
   for (const sig of store.processedSignatures) processed.add(sig);
   applyStoredSettings();
+}
+
+/* The top earners list is all time, so the first start with it adds up the cash-outs already in the log. */
+function countEarningsFromLedger() {
+  let lines = [];
+  try { lines = fs.readFileSync(LEDGER_FILE, 'utf8').split('\n'); } catch (e) { return; }
+  for (const line of lines) {
+    let e;
+    try { e = JSON.parse(line); } catch (x) { continue; }
+    if (!e || e.type !== 'cashout' || !store.players[e.walletId]) continue;
+    const won = Math.round((e.netCredits - e.buyin) / CREDITS_PER_SOL * LAMPORTS_PER_SOL);
+    if (won > 0) store.players[e.walletId].earnedLamports = (store.players[e.walletId].earnedLamports || 0) + won;
+  }
 }
 
 function save() {
@@ -595,6 +610,51 @@ function payReferral(player, feeLamports) {
   return share;
 }
 
+/* ============================== usernames and top earners ============================== */
+/* One username for each wallet, not shared with anyone else, and changeable once a day. */
+const USERNAME_RE = /^[A-Za-z0-9_]{3,15}$/;
+const USERNAME_WAIT_MS = 24 * 60 * 60 * 1000;
+const RESERVED_NAMES = ['admin', 'administrator', 'mod', 'moderator', 'snakepay', 'player', 'support', 'system'];
+const nameTaken = (name, except) => { const n = name.toLowerCase(); return Object.values(store.players).some((p) => p !== except && p.username && p.username.toLowerCase() === n); };
+
+function getUsername(playerId) {
+  const p = requirePlayer(playerId);
+  const next = p.username ? p.usernameAt + USERNAME_WAIT_MS : 0;
+  return { username: p.username || null, canChangeAt: next > Date.now() ? next : 0 };
+}
+
+function setUsername(playerId, input) {
+  const p = requirePlayer(playerId);
+  const name = String(input || '').trim();
+  if (!USERNAME_RE.test(name)) throw new WalletError('bad_username', 'Use 3 to 15 letters, numbers or _', 400);
+  if (name === p.username) return getUsername(playerId);
+  if (p.username && Date.now() - p.usernameAt < USERNAME_WAIT_MS) throw new WalletError('username_wait', 'You can change your username once a day', 429);
+  if (RESERVED_NAMES.includes(name.toLowerCase()) || nameTaken(name, p)) throw new WalletError('username_taken', 'That username is taken', 409);
+  ledger('username_set', { owner: p.owner, from: p.username || null, to: name });
+  p.username = name;
+  p.usernameAt = Date.now();
+  save();
+  return getUsername(playerId);
+}
+
+/** The name to show for someone: their username if they have one, else what they typed, unless that is someone else's username. */
+function displayName(playerId, typed) {
+  if (!enabled) return typed;
+  const p = isKnownPlayer(playerId) ? store.players[playerId] : null;
+  if (p && p.username) return p.username;
+  return nameTaken(typed, p) ? 'Player' : typed;
+}
+
+/** The ten wallets that have won the most from cash-outs, all time. */
+function topEarners() {
+  if (!enabled) return [];
+  return Object.values(store.players)
+    .filter((p) => p.earnedLamports > 0 && !store.banned[p.owner])
+    .sort((a, b) => b.earnedLamports - a.earnedLamports)
+    .slice(0, 10)
+    .map((p) => ({ name: p.username || p.owner.slice(0, 4) + '…' + p.owner.slice(-4), earned: lamportsToCredits(p.earnedLamports) }));
+}
+
 function isKnownPlayer(playerId) {
   return enabled && typeof playerId === 'string' && PLAYER_ID_RE.test(playerId) && !!store.players[playerId];
 }
@@ -632,6 +692,7 @@ function settleCashout(playerId, amountCredits, buyinCredits) {
   const feeLamports = Math.floor(profit * RAKE_PERCENT / 100);
   const netLamports = grossLamports - feeLamports;
   player.lamports += netLamports;
+  player.earnedLamports = (player.earnedLamports || 0) + Math.max(0, netLamports - buyinLamports); // for the top earners list
   store.rakeLamports += feeLamports - payReferral(player, feeLamports);
   save();
   const result = {
@@ -1332,6 +1393,10 @@ module.exports = {
   creditPlayer,
   settleCashout,
   getReferral,
+  getUsername,
+  setUsername,
+  displayName,
+  topEarners,
   useReferralCode,
   setReferralCode,
   deductPlayer,
