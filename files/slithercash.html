@@ -840,7 +840,7 @@
     <canvas id="skinSelectPreview" width="310" height="132"></canvas>
     <div id="skinTier" class="skin-tier">COMMON</div>
     <div id="skinPriceNote" class="skin-price">Free</div>
-    <div id="skinSelectIndex" class="skin-index">1 / 9</div>
+    <div id="skinSelectIndex" class="skin-index">1 / 28</div>
     <button class="btn btn-gold" id="skinActionBtn">Use this snake</button>
     <div id="skinMsg" class="skin-msg"></div>
     <button class="btn btn-ghost" id="skinDoneBtn">Back</button>
@@ -999,37 +999,92 @@ const SKINS = [
   { tier:'common', colors:['#5aa9ff'], glow:'#c6e2ff' },
   // rare: purple to teal along the body, and green / red candles
   { tier:'rare', colors:['#5ec8c0'], glow:'#9dffd5',
-    colorAt:(i, L)=> mixHex('#9945ff', '#14f195', qStep(i / Math.max(1, L - 1), 10)) },
+    colorAt:(i, L)=> mixHex('#9945ff', '#14f195', qStep(i / Math.max(1, L - 1), 28)) },
   { tier:'rare', colors:['#26d07c'], glow:'#d9ffe9',
     colorAt:(i)=> CANDLE_PATTERN[Math.floor(i / 4) % CANDLE_PATTERN.length] ? '#26d07c' : '#ef4a5f' },
   // epic (animated): glowing cracks that flow toward the head, and green code streaks
   { tier:'epic', animated:true, aura:true, colors:['#ff6a1a'], glow:'#ff8a3d',
     colorAt:(i, L, t)=>{
-      const v = qStep(((Math.sin(i * 0.42 - t * 2.6) + 0.6 * Math.sin(i * 0.97 - t * 1.9)) / 1.6 + 1) / 2, 6);
+      const v = qStep(((Math.sin(i * 0.42 - t * 2.6) + 0.6 * Math.sin(i * 0.97 - t * 1.9)) / 1.6 + 1) / 2, 20);
       return v > 0.8 ? mixHex('#ff7a1a', '#ffd27a', (v - 0.8) / 0.2) : mixHex('#2a1210', '#ff5a14', v / 0.8);
     } },
   { tier:'epic', animated:true, aura:true, colors:['#1fbf5a'], glow:'#39ff88',
     colorAt:(i, L, t)=>{
       const pos = ((i * 0.55 + t * 9) % 8) / 8;
-      if(pos < 0.22) return mixHex('#1fbf5a', '#d6ffe3', qStep(1 - pos / 0.22, 4));
-      return mixHex('#03120a', '#0e5a2a', qStep(0.5 + 0.5 * Math.sin(i * 1.7), 3));
+      const lit = Math.pow(0.5 + 0.5 * Math.cos(pos * Math.PI * 2), 4); // a soft pulse of light, with no hard front edge
+      return mixHex(mixHex('#05200f', '#0e5a2a', qStep(0.5 + 0.5 * Math.sin(i * 0.5), 10)), '#8dffb4', qStep(lit, 20));
     } },
   // legendary (animated): a flowing rainbow crystal with sparkles, and liquid gold with a sweeping shine
   { tier:'legendary', animated:true, aura:true, sparkle:'#ffffff', colors:['#bfe3ff'], glow:'#ffffff',
     colorAt:(i, L, t)=>{
       const hue = (((i * 11 - t * 70) % 360) + 360) % 360;
-      return 'hsl(' + (Math.round(hue / 15) * 15) + ',85%,80%)';
+      return 'hsl(' + (Math.round(hue / 6) * 6) + ',85%,80%)';
     } },
   { tier:'legendary', animated:true, aura:true, sparkle:'#fff7c9', colors:['#f5c518'], glow:'#fff0a8',
     colorAt:(i, L, t)=>{
       const u = i / Math.max(1, L - 1);
       const centre = 1.3 - ((t * 0.7) % 1.6);                       // the shine travels from the tail to the head
       const shine = Math.max(0, 1 - Math.abs(u - centre) / 0.14);
-      const base = mixHex('#a87408', '#f5c518', qStep(0.5 + 0.5 * Math.sin(i * 0.55), 3));
-      return mixHex(base, '#fff7c9', qStep(shine, 5));
+      const base = mixHex('#a87408', '#f5c518', qStep(0.5 + 0.5 * Math.sin(i * 0.55), 10));
+      return mixHex(base, '#fff7c9', qStep(shine, 16));
     } },
   // legendary: the flag of Israel, two blue stripes along a white body with the Star of David down the middle
-  { tier:'legendary', flag:'israel', colors:['#f4f6fb'], glow:'#8fb2ff', boostGlow:'#4f86ff' },
+  { tier:'legendary', tube:()=> '#f7f9ff', colors:['#f4f6fb'], glow:'#8fb2ff', boostGlow:'#4f86ff',
+    stripes:[{ off:-0.6, w:0.24, color:'#0038b8' }, { off:0.6, w:0.24, color:'#0038b8' }],
+    decals:[{ pic:'david', gap:4.2, size:0.46 }] },
+
+  /* ---- new skins go on the end: a wallet remembers the skins it bought by their place in this list ---- */
+  // rare: candy cane, bubblegum, ocean wave, sunset
+  { tier:'rare', colors:['#e8283c'], glow:'#ffd0d6',
+    colorAt:(i)=> Math.floor(i / 5) % 2 ? '#f6f4f4' : '#e8283c' },
+  { tier:'rare', colors:['#ff7ac0'], glow:'#ffd6ec',
+    colorAt:(i)=> mixHex('#ff5cae', '#ffd1ea', qStep(Math.pow(0.5 + 0.5 * Math.sin(i * 0.5), 2), 16)) },
+  { tier:'rare', colors:['#1f9fd0'], glow:'#a8ecff',
+    colorAt:(i)=> mixHex('#1546a8', '#22d3c0', qStep(0.5 + 0.5 * Math.sin(i * 0.3), 16)) },
+  { tier:'rare', colors:['#ff7a45'], glow:'#ffc19a',
+    colorAt:(i, L)=>{ const u = i / Math.max(1, L - 1); return u < 0.5 ? mixHex('#ffb02e', '#ff4f6d', qStep(u * 2, 16)) : mixHex('#ff4f6d', '#6a2bd9', qStep(u * 2 - 1, 16)); } },
+  // epic (animated): neon Tokyo, toxic, galaxy, magma, frostbite
+  { tier:'epic', animated:true, colors:['#2a1244'], glow:'#ff4fd8',
+    colorAt:(i)=> Math.floor(i / 6) % 2 ? '#1c0c30' : '#24103c',
+    stripes:[{ off:-0.62, w:0.2, color:(t)=> mixHex('#8a1c74', '#ff4fd8', qStep(0.5 + 0.5 * Math.sin(t * 4), 20)) },
+             { off:0.62, w:0.2, color:(t)=> mixHex('#0d6f86', '#2ff3ff', qStep(0.5 - 0.5 * Math.sin(t * 4), 20)) }] },
+  { tier:'epic', animated:true, colors:['#7ddc1f'], glow:'#c6ff4a',
+    colorAt:(i, L, t)=> mixHex('#2c5c0a', '#b4ff2e', qStep(Math.pow(0.5 + 0.5 * Math.sin(i * 0.38 - t * 3), 2), 20)) },
+  { tier:'epic', animated:true, sparkle:'#ffffff', colors:['#4a2290'], glow:'#b98cff',
+    colorAt:(i, L, t)=>{ const v = 0.5 + 0.5 * Math.sin(i * 0.16 - t * 0.9), w = 0.5 + 0.5 * Math.sin(i * 0.09 + t * 0.6);
+      return mixHex(mixHex('#170a3a', '#5b23a8', qStep(v, 14)), '#c43d9e', qStep(w * w * 0.6, 10)); } },
+  { tier:'epic', animated:true, colors:['#7a2408'], glow:'#ff7a1a',
+    colorAt:(i)=> Math.floor(i / 5) % 2 ? '#140c0c' : '#1d1010',
+    stripes:[{ wave:0.55, w:0.17, color:(t)=> mixHex('#c63c00', '#ffb020', qStep(0.5 + 0.5 * Math.sin(t * 3), 20)) }] },
+  { tier:'epic', animated:true, sparkle:'#ffffff', colors:['#bfeaff'], glow:'#d8f6ff',
+    colorAt:(i, L, t)=> mixHex('#5fb8ec', '#f2fcff', qStep(0.5 + 0.5 * Math.sin(i * 0.55) * Math.cos(i * 0.21 - t * 1.2), 18)) },
+  // legendary: golden dragon, rainbow flow, lightning, diamond, phantom, dollar snake
+  { tier:'legendary', animated:true, sparkle:'#fff3b0', colors:['#e0a915'], glow:'#ffd75e',
+    colorAt:(i, L)=> i < Math.max(7, L * 0.1) ? '#d3262b' : mixHex('#8a5a00', '#ffd34a', qStep((i % 6) / 5, 5)),
+    stripes:[{ off:0, w:0.2, color:'#c81e24' }] },
+  { tier:'legendary', animated:true, colors:['#ff4d6d'], glow:'#ffffff',
+    colorAt:(i, L, t)=> 'hsl(' + (Math.round((((i * 7 - t * 110) % 360) + 360) % 360 / 6) * 6) + ',95%,56%)' },
+  { tier:'legendary', animated:true, colors:['#1b2350'], glow:'#7fd4ff',
+    colorAt:(i)=> Math.floor(i / 6) % 2 ? '#10163a' : '#151d48',
+    stripes:[{ bolt:0.55, w:0.3, color:'#2f7dff' }, { bolt:0.55, w:0.1, color:'#eafaff' }] },
+  { tier:'legendary', animated:true, sparkle:'#ffffff', colors:['#bdf4ff'], glow:'#e8fdff',
+    colorAt:(i, L, t)=>{ const facet = [0.15, 0.7, 0.4, 1, 0.3, 0.85][Math.floor(i / 3) % 6], shine = Math.max(0, Math.sin(i * 0.12 + t * 2.2));
+      return mixHex(mixHex('#4fc8e8', '#e9fdff', facet), '#ffffff', qStep(Math.pow(shine, 6), 10)); } },
+  { tier:'legendary', animated:true, alpha:0.55, sparkle:'#d9e4ff', colors:['#9fb0e8'], glow:'#c9d6ff',
+    colorAt:(i, L, t)=> mixHex('#6675b8', '#eef2ff', qStep(0.5 + 0.5 * Math.sin(i * 0.25 - t * 2), 18)) },
+  { tier:'legendary', tube:()=> '#1f9d55', colors:['#1f9d55'], glow:'#7dffb0',
+    stripes:[{ off:-0.66, w:0.14, color:'#d9f7c8' }, { off:0.66, w:0.14, color:'#d9f7c8' }],
+    decals:[{ pic:'dollar', gap:2.8, size:0.62 }] },
+  // flags: USA (blue starred front, red and white stripes behind), United Kingdom, Brazil
+  { tier:'legendary', canton:true, tube:(d, canton)=> d < canton ? '#21357f' : '#f7f7fa', colors:['#c8202f'], glow:'#ffffff', boostGlow:'#ff5566',
+    stripes:[{ off:-0.66, w:0.24, color:'#c8202f', afterCanton:true }, { off:0, w:0.24, color:'#c8202f', afterCanton:true }, { off:0.66, w:0.24, color:'#c8202f', afterCanton:true }],
+    decals:[{ pic:'star', gap:1.3, size:0.42, cantonOnly:true }] },
+  { tier:'legendary', tube:()=> '#132a6e', colors:['#1c3a8c'], glow:'#9db4ff',
+    stripes:[{ off:-0.74, w:0.2, color:'#f4f4f6' }, { off:-0.74, w:0.08, color:'#c8102e' }, { off:0.74, w:0.2, color:'#f4f4f6' }, { off:0.74, w:0.08, color:'#c8102e' }],
+    decals:[{ pic:'union', gap:2.3, size:0.66, turn:true }] },
+  { tier:'legendary', tube:()=> '#149a48', colors:['#149a48'], glow:'#ffe14d',
+    stripes:[{ off:-0.7, w:0.12, color:'#ffdf1f' }, { off:0.7, w:0.12, color:'#ffdf1f' }],
+    decals:[{ pic:'brazil', gap:2.6, size:0.78, turn:true }] },
 ];
 /* ============================== SOUND ==============================
    Every sound is made by code (Web Audio), so there are no files to load or license. Browsers only allow audio
@@ -1785,7 +1840,7 @@ const discCache = new Map();
 function bodyDisc(color){
   let d = discCache.get(color);
   if(d) return d;
-  if(discCache.size > 300) discCache.clear();
+  if(discCache.size > 900) discCache.delete(discCache.keys().next().value); // oldest out, so there is never a sudden redraw of all of them
   d = document.createElement('canvas'); d.width = d.height = DISC_SIZE;
   const g = d.getContext('2d'), m = DISC_SIZE / 2;
   const halo = g.createRadialGradient(m, m, DISC_R * 0.92, m, m, m);
@@ -1803,38 +1858,61 @@ function bodyDisc(color){
   return d;
 }
 
-/* The flag skin's pictures: a white disc with the two stripes (turned to face the way the body runs), and the star. */
-const FLAG_BLUE = '#0038b8';
-let flagPics = null;
-function flagSprites(){
-  if(flagPics) return flagPics;
-  const disc = document.createElement('canvas'); disc.width = disc.height = DISC_SIZE;
-  let g = disc.getContext('2d'); const m = DISC_SIZE / 2;
-  // the shading runs across the body only, so the overlapping discs make one smooth tube with no ribs
+/* Flag-like skins use a tube: shaded at the edges only, so overlapping discs make one smooth body with no ribs. */
+const tubeCache = new Map();
+function tubeDisc(color){
+  let d = tubeCache.get(color);
+  if(d) return d;
+  d = document.createElement('canvas'); d.width = d.height = DISC_SIZE;
+  const g = d.getContext('2d'), m = DISC_SIZE / 2;
   const halo = g.createRadialGradient(m, m, DISC_R*0.92, m, m, m);
   halo.addColorStop(0, 'rgba(0,0,0,0.07)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = halo; g.beginPath(); g.arc(m, m, m, 0, Math.PI*2); g.fill();
-  g.save(); g.beginPath(); g.arc(m, m, DISC_R, 0, Math.PI*2); g.clip();
-  g.fillStyle = '#f7f9ff'; g.fillRect(0, 0, DISC_SIZE, DISC_SIZE);
-  g.fillStyle = FLAG_BLUE;
-  for(const side of [-1, 1]) g.fillRect(0, m + side*DISC_R*0.6 - DISC_R*0.13, DISC_SIZE, DISC_R*0.26);
-  const shade = g.createLinearGradient(0, m - DISC_R, 0, m + DISC_R);
-  shade.addColorStop(0, 'rgba(0,0,20,0.34)'); shade.addColorStop(0.22, 'rgba(0,0,20,0.04)'); shade.addColorStop(0.5, 'rgba(0,0,20,0)');
-  shade.addColorStop(0.78, 'rgba(0,0,20,0.04)'); shade.addColorStop(1, 'rgba(0,0,20,0.34)');
-  g.fillStyle = shade; g.fillRect(0, 0, DISC_SIZE, DISC_SIZE);
-  g.restore();
-  const star = document.createElement('canvas'); star.width = star.height = 96;
-  g = star.getContext('2d');
-  g.strokeStyle = FLAG_BLUE; g.lineWidth = 8; g.lineJoin = 'miter';
-  for(const turn of [-Math.PI/2, Math.PI/2]){
-    g.beginPath();
-    for(let i = 0; i < 3; i++){ const a = turn + i * Math.PI*2/3; g[i ? 'lineTo' : 'moveTo'](48 + Math.cos(a)*42, 48 + Math.sin(a)*42); }
-    g.closePath(); g.stroke();
-  }
-  return (flagPics = { disc, star });
+  g.beginPath(); g.arc(m, m, DISC_R, 0, Math.PI*2); g.fillStyle = color; g.fill();
+  const edge = g.createRadialGradient(m, m, 0, m, m, DISC_R);
+  edge.addColorStop(0, 'rgba(0,0,20,0)'); edge.addColorStop(0.7, 'rgba(0,0,20,0.04)'); edge.addColorStop(1, 'rgba(0,0,20,0.3)');
+  g.fillStyle = edge; g.fill();
+  tubeCache.set(color, d);
+  return d;
 }
 
-/** Stamps the body from tail to head. `unit` is the distance in pixels that counts as one step of a skin's pattern. */
+/* The small pictures that sit down the middle of some skins, drawn once each. */
+const decalCache = new Map();
+function decalPic(kind){
+  let c = decalCache.get(kind);
+  if(c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d');
+  const poly = (pts)=>{ g.beginPath(); pts.forEach((p, i)=> g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); };
+  const line = (x1, y1, x2, y2, w, col)=>{ g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  if(kind === 'david'){
+    g.strokeStyle = '#0038b8'; g.lineWidth = 8;
+    for(const turn of [-Math.PI/2, Math.PI/2]){ poly([0,1,2].map(i => [48 + Math.cos(turn + i*Math.PI*2/3)*42, 48 + Math.sin(turn + i*Math.PI*2/3)*42])); g.stroke(); }
+  } else if(kind === 'star'){
+    g.fillStyle = '#ffffff';
+    poly(Array.from({ length:10 }, (_, i)=>{ const a = -Math.PI/2 + i*Math.PI/5, R = i % 2 ? 18 : 44; return [48 + Math.cos(a)*R, 48 + Math.sin(a)*R]; })); g.fill();
+  } else if(kind === 'dollar'){
+    g.font = "900 84px 'Exo 2', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 9; g.strokeStyle = '#0d5a2e'; g.strokeText('$', 48, 52); g.fillStyle = '#eaffd9'; g.fillText('$', 48, 52);
+  } else if(kind === 'union'){
+    g.save(); g.beginPath(); g.arc(48, 48, 44, 0, Math.PI*2); g.clip();
+    g.fillStyle = '#012169'; g.fillRect(0, 0, 96, 96);
+    for(const [w, col] of [[18, '#ffffff'], [7, '#c8102e']]){ line(0, 0, 96, 96, w, col); line(96, 0, 0, 96, w, col); }
+    for(const [w, col] of [[30, '#ffffff'], [17, '#c8102e']]){ line(48, 0, 48, 96, w, col); line(0, 48, 96, 48, w, col); }
+    g.restore();
+  } else if(kind === 'brazil'){
+    g.fillStyle = '#ffdf1f'; poly([[2,48],[48,10],[94,48],[48,86]]); g.fill();
+    g.fillStyle = '#062a78'; g.beginPath(); g.arc(48, 48, 21, 0, Math.PI*2); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(48, 70, 30, Math.PI*1.31, Math.PI*1.7); g.stroke();
+  }
+  // the dollar sign waits for the game's font before it is kept
+  if(kind !== 'dollar' || !document.fonts || document.fonts.check("900 84px 'Exo 2'")) decalCache.set(kind, c);
+  return c;
+}
+
+/** Stamps the body from tail to head. `unit` is the distance in pixels that counts as one step of a skin's pattern.
+    Stripes and pictures are laid on as the stamping goes, trailing far enough behind that no later disc covers them.
+    So they are continuous curves, and where a snake crosses itself the upper coil still hides the lower one. */
 function paintBody(c, pts, r, skin, seed, unit){
   const step = Math.max(1.2, r * (snakeQuality === 0 ? 0.42 : 0.3)); // wider apart when the screen is crowded
   const spots = [pts[0].x, pts[0].y, 0];
@@ -1852,6 +1930,7 @@ function paintBody(c, pts, r, skin, seed, unit){
   const tail = pts[pts.length - 1];
   spots.push(tail.x, tail.y, travelled);
 
+  const count = spots.length / 3;
   const total = Math.max(2, Math.round(travelled / unit) + 1);
   const plain = !skin.colorAt && skin.colors.length === 1;
   // plain colours get gentle light and dark rings, so they do not look like a flat tube
@@ -1859,32 +1938,83 @@ function paintBody(c, pts, r, skin, seed, unit){
   const t = performance.now() / 1000;
   const size = DISC_SIZE * r / DISC_R, half = size / 2;
   const w = c.canvas.width, h = c.canvas.height;
-  const flag = skin.flag ? flagSprites() : null;
-  // where the stars sit, as distances from the head; a star goes on once the body has been stamped well past it
-  const stars = [];
-  if(flag) for(let d = r * 3; d < travelled - r; d += r * 4.2) stars.push(d);
-  for(let k = spots.length - 3; k >= 0; k -= 3){
-    const x = spots[k], y = spots[k+1];
-    while(stars.length && spots[k+2] <= stars[stars.length-1] - r * 1.5){
-      const j = Math.min(spots.length/3 - 1, Math.round(stars.pop() / step)) * 3, sr = r * 0.46;
-      c.drawImage(flag.star, spots[j] - sr, spots[j+1] - sr, sr * 2, sr * 2);
+  const seen = (i)=> spots[i*3] > -size*2 && spots[i*3+1] > -size*2 && spots[i*3] < w + size*2 && spots[i*3+1] < h + size*2;
+  const canton = skin.canton ? Math.max(r * 4.5, travelled * 0.22) : 0;
+  // which way the body runs at a spot (towards the head)
+  const heading = (i)=>{ const a = Math.max(0, i - 2) * 3, b = Math.min(count - 1, i + 2) * 3; return Math.atan2(spots[a+1] - spots[b+1], spots[a] - spots[b]); };
+
+  // a point of a stripe: beside the spine by a fixed amount, or weaving along it (a crack or a lightning bolt)
+  const beside = (s, i)=>{
+    let off = s.off || 0;
+    const d = spots[i*3+2] / r;
+    if(s.wave) off = s.wave * Math.sin(d * 1.7) * Math.cos(d * 0.6);
+    if(s.bolt) off = s.bolt * (0.62 * Math.sin(d * 2.9 - t * 9) + 0.38 * Math.sin(d * 6.7 - t * 15));
+    if(!off) return [spots[i*3], spots[i*3+1]];
+    const a = heading(i);
+    return [spots[i*3] - Math.sin(a) * off * r, spots[i*3+1] + Math.cos(a) * off * r];
+  };
+  const stripes = skin.stripes || [];
+  let striped = count - 1; // stripes are laid from the tail as far as this spot
+  const layStripes = (to)=>{
+    if(to >= striped) return;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    for(const s of stripes){
+      const first = s.afterCanton ? Math.max(to, Math.ceil(canton / step)) : to;
+      if(first >= striped) continue;
+      c.strokeStyle = typeof s.color === 'function' ? s.color(t) : s.color; c.lineWidth = Math.max(1, s.w * r);
+      c.beginPath();
+      let drawing = false;
+      for(let i = striped; i >= first; i--){
+        if(!seen(i)){ drawing = false; continue; }
+        const p = beside(s, i);
+        if(drawing) c.lineTo(p[0], p[1]); else { c.moveTo(p[0], p[1]); drawing = true; }
+      }
+      c.stroke();
     }
-    if(x < -half || y < -half || x > w + half || y > h + half) continue;
-    if(flag){
-      const a = k >= 3 ? k - 3 : k, b = k >= 3 ? k : Math.min(k + 3, spots.length - 3);
-      c.save(); c.translate(x, y); c.rotate(Math.atan2(spots[a+1] - spots[b+1], spots[a] - spots[b]));
-      c.drawImage(flag.disc, -half, -half, size, size); c.restore();
-      continue;
-    }
-    const idx = Math.floor(spots[k+2] / unit);
-    let color;
-    if(skin.colorAt) color = skin.colorAt(idx, total, t);
-    else {
-      const list = rings || skin.colors;
-      color = list[Math.floor((idx + seed) / 4) % list.length | 0];
-    }
-    c.drawImage(bodyDisc(color), x - half, y - half, size, size);
+    c.restore();
+    striped = to;
+  };
+
+  const decals = [];
+  for(const dc of skin.decals || []){
+    const end = dc.cantonOnly ? canton : travelled - r;
+    for(let d = r * (dc.cantonOnly ? 2 : 3); d < end; d += r * dc.gap) decals.push({ dc, i: Math.min(count - 1, Math.round(d / step)) });
   }
+  const layDecals = (from)=>{ // every picture at this spot or further back that is still waiting
+    while(decals.length && decals[decals.length-1].i >= from){
+      const { dc, i } = decals.pop();
+      if(!seen(i)) continue;
+      const s = r * dc.size;
+      c.save(); c.translate(spots[i*3], spots[i*3+1]); if(dc.turn) c.rotate(heading(i));
+      c.drawImage(decalPic(dc.pic), -s, -s, s * 2, s * 2); c.restore();
+    }
+  };
+
+  const base = c.globalAlpha;
+  // a see-through skin: many discs overlap, so each one is far fainter than the body should look
+  if(skin.alpha) c.globalAlpha = base * (1 - Math.pow(1 - skin.alpha, 0.3));
+  const stripeLag = Math.ceil(r * 1.05 / step), decalLag = Math.ceil(r * 1.75 / step);
+  for(let n = count - 1; n >= 0; n--){
+    const x = spots[n*3], y = spots[n*3+1], dist = spots[n*3+2];
+    if(x >= -half && y >= -half && x <= w + half && y <= h + half){
+      let img;
+      if(skin.tube) img = tubeDisc(skin.tube(dist, canton));
+      else {
+        let color;
+        if(skin.colorAt) color = skin.colorAt(dist / unit, total, t);
+        else {
+          const list = rings || skin.colors;
+          color = list[Math.floor((dist / unit + seed) / 4) % list.length | 0];
+        }
+        img = bodyDisc(color);
+      }
+      c.drawImage(img, x - half, y - half, size, size);
+    }
+    if(stripes.length && striped - (n + stripeLag) >= 4) layStripes(n + stripeLag);
+    if(decals.length) layDecals(n + decalLag);
+  }
+  layStripes(0); layDecals(0);
+  c.globalAlpha = base;
 }
 
 /* Little twinkling stars on the legendary skins. (A snake only glows while it is boosting.) */

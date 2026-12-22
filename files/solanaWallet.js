@@ -88,7 +88,9 @@ let spawnProtectSec = envSeconds('SPAWN_PROTECT_SECONDS', 3); // a new snake can
 
 // Skins. The index is what the game sends around; it must match the client's SKINS list and SKIN_COUNT in
 // gameServer.js. Common skins are free for everyone; the others are bought once, with balance, and kept per wallet.
-const SKIN_TIERS = ['common', 'common', 'common', 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'legendary'];
+const SKIN_TIERS = ['common', 'common', 'common', 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'legendary',
+  'rare', 'rare', 'rare', 'rare', 'epic', 'epic', 'epic', 'epic', 'epic',
+  'legendary', 'legendary', 'legendary', 'legendary', 'legendary', 'legendary', 'legendary', 'legendary', 'legendary'];
 const skinPriceSol = { rare: 0.03, epic: 0.08, legendary: 0.25 }; // admin settings change these
 let winPostMinSol = -5; // the lowest profit (SOL) that may be posted to the #wins channel; -5 means every cash-out, even at a loss
 
