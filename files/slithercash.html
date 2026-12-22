@@ -2530,6 +2530,7 @@ let eatenDots = [];
 let netOrbMap = new Map(); // id -> orb, so a dot keeps its place, colour and fade from one snapshot to the next
 let netRttMs = 0;         // round trip to the server, smoothed; used to draw snakes where the server has them now
 let netPingTimer = null;
+let netClockOffset = null; // the server's game clock measured against this page's
 let playerBestRank = 999;
 let pendingDeath = null;
 let lastInputSent = 0;
@@ -2574,7 +2575,7 @@ function connectAndJoin(name, buyin, skinIndex){
         }
         spawnedAt = performance.now();
         mySfx.len = null; mySfx.prot = false;
-        netRttMs = 0; clearInterval(netPingTimer);
+        netRttMs = 0; netClockOffset = null; clearInterval(netPingTimer);
         const ping = ()=>{ if(sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ t:'ping', ts: performance.now() })); };
         ping(); netPingTimer = setInterval(ping, 2000);
         resolve();
@@ -2656,7 +2657,7 @@ function applySnapshot(msg){
     }
     netOrbs = list; netOrbMap = map;
   }
-  const snapAt = performance.now();
+  const snapAt = snapTime(msg.elapsed, performance.now());
   const seen = new Set();
   for(const row of (msg.s || [])){
     const id = row[0], x = row[1], y = row[2], angle = row[3], length = row[4], flags = row[5] | 0;
@@ -2675,11 +2676,13 @@ function applySnapshot(msg){
         raw: info.pts ? bodyToRaw({ x, y }, info.pts) : [{ x, y }],
         length, buyin: length / CFG.LEN_PER_DOLLAR, coinsEaten: 0,
         boosting, bestRank: 999, colorSeed: info.colorSeed || 0,
-        netX: x, netY: y, netAngle: angle, snapAt, speed: CFG.NORMAL_SPEED, co: 0,
+        netX: x, netY: y, netAngle: angle, netElapsed: msg.elapsed, turn: 0, snapAt, speed: CFG.NORMAL_SPEED, co: 0,
       };
       netSnakes.set(id, rs);
       pendingBodies.delete(id);
     }
+    const gap = msg.elapsed - rs.netElapsed;
+    if(gap > 0){ rs.turn = normAngle(angle - rs.netAngle) / gap; rs.netElapsed = msg.elapsed; } // how fast it is turning
     rs.netX = x; rs.netY = y; rs.netAngle = angle;
     rs.snapAt = snapAt; rs.speed = CFG.NORMAL_SPEED * (boosting ? CFG.BOOST_MULT : 1);
     rs.netLength = length; rs.boosting = boosting; // the drawn length eases towards this, so growing is smooth
@@ -2736,37 +2739,82 @@ function resamplePath(raw, spacing, count){
   return out;
 }
 
+/* When a snapshot was made, on this page's clock. Internet delay varies from one packet to the next, so timing a snapshot by
+   when it arrived makes snakes jump forward and back. The server says when (in game time) it made each one: the quickest
+   arrivals show how the two clocks line up, and a late packet is then known to be old. */
+function snapTime(elapsed, now){
+  if(!Number.isFinite(elapsed)) return now;
+  const sample = now - elapsed * 1000;
+  if(netClockOffset === null || sample < netClockOffset || sample - netClockOffset > 1000) netClockOffset = sample;
+  else netClockOffset += (sample - netClockOffset) * 0.01; // creeps, in case the route or the server's clock has drifted
+  return elapsed * 1000 + netClockOffset;
+}
+
+/* Where the server has a snake `ahead` seconds after its snapshot. Yours turns the way you are steering, others keep
+   curving as they were, both no faster than the game lets a snake of that size turn. */
+function predictSnake(rs, ahead){
+  let x = rs.netX, y = rs.netY, a = rs.netAngle;
+  const maxTurn = CFG.TURN_RATE_BASE / (1 + radiusFor(rs) * 0.045);
+  const own = rs === player && !rs.co && !cashHold && Number.isFinite(rs.targetAngle);
+  for(let left = ahead; left > 0; left -= 1/60){
+    const h = Math.min(left, 1/60);
+    a += own ? clamp(normAngle(rs.targetAngle - a), -maxTurn * h, maxTurn * h) : clamp(rs.turn || 0, -maxTurn, maxTurn) * h;
+    x += Math.cos(a) * rs.speed * h; y += Math.sin(a) * rs.speed * h;
+  }
+  return { x, y, angle: normAngle(a) };
+}
+
+/* The head moves on at the snake's speed and is nudged towards where the server has it: faster or slower along its
+   heading, never backwards, which would fold the body over on itself. */
+function steerHead(rs, to, dt){
+  const turnMost = CFG.TURN_RATE_BASE / (1 + radiusFor(rs) * 0.045) * 1.6 * dt; // never a sharper bend than a little over what the game allows
+  rs.angle = normAngle(rs.angle + clamp(normAngle(to.angle - rs.angle) * (1 - Math.exp(-14 * dt)), -turnMost, turnMost));
+  const c = Math.cos(rs.angle), s = Math.sin(rs.angle);
+  const ex = to.x - rs.head.x, ey = to.y - rs.head.y, along = ex * c + ey * s;
+  const forward = rs.speed * dt, step = clamp(forward + along * (1 - Math.exp(-7 * dt)), forward * 0.45, forward * 1.55);
+  const side = 1 - Math.exp(-9 * dt);
+  const slide = clamp((ey * c - ex * s) * side, -forward * 0.6, forward * 0.6); // sideways, and only gently
+  rs.head.x += c * step - s * slide;
+  rs.head.y += s * step + c * slide;
+}
+
+/* Drops the bits of trail that are in front of the head, left behind when the head is put back to where the server has it. */
+function trimAhead(rs){
+  const c = Math.cos(rs.angle), s = Math.sin(rs.angle);
+  while(rs.raw && rs.raw.length > 2){
+    const dx = rs.raw[1].x - rs.head.x, dy = rs.raw[1].y - rs.head.y;
+    if(dx * c + dy * s <= 0 || dx * dx + dy * dy > 3600) break;
+    rs.raw.splice(1, 1);
+  }
+}
+
 function netInterpolate(dt, snapAhead){
-  const posT = snapAhead !== undefined ? 1 : 1 - Math.exp(-22 * dt);  // frame-rate independent easing
-  const angT = snapAhead !== undefined ? 1 : 1 - Math.exp(-14 * dt);
-  // The server has moved on since each snapshot was made: by the time since it arrived, plus half the round trip (the
-  // time it took to get here). Each snake is drawn where the server has it NOW, so what you see touching is what the
+  // The server has moved on since each snapshot was made: by the time since then, plus the half round trip the quickest
+  // packets take to get here. Each snake is drawn where the server has it NOW, so what you see touching is what the
   // server sees touching. (Before, everything was drawn a little behind, so you could die before reaching something.)
   const now = performance.now(), oneWay = clamp(netRttMs / 2000, 0, 0.2);
 
   for(const rs of netSnakes.values()){
     if(rs.frozen) continue; // dead: stays exactly where it hit
     if(rs.netLength) rs.length += (rs.netLength - rs.length) * (1 - Math.exp(-7 * dt));
-    const ahead = snapAhead !== undefined ? snapAhead : Math.min(0.35, (now - rs.snapAt) / 1000 + oneWay);
-    const tx = rs.netX + Math.cos(rs.netAngle) * rs.speed * ahead, ty = rs.netY + Math.sin(rs.netAngle) * rs.speed * ahead;
-    const dx = tx - rs.head.x, dy = ty - rs.head.y;
-    if(Math.hypot(dx, dy) > 250){
-      // spawn / large correction — snap, and reset the trail so it doesn't
-      // stretch a straight line across the map
-      rs.head.x = tx; rs.head.y = ty;
-      rs.raw = [{ x: rs.head.x, y: rs.head.y }];
+    const ahead = snapAhead !== undefined ? snapAhead : clamp((now - rs.snapAt) / 1000 + oneWay, 0, 0.35);
+    const to = predictSnake(rs, ahead);
+    const dx = to.x - rs.head.x, dy = to.y - rs.head.y;
+    const jumped = Math.hypot(dx, dy) > 250;
+    if(jumped || snapAhead !== undefined){
+      // a large correction (the page was in the background, say): move the whole body along, so it keeps its shape
+      if(jumped && rs.raw) for(const q of rs.raw){ q.x += dx; q.y += dy; }
+      rs.head.x = to.x; rs.head.y = to.y; rs.angle = to.angle;
     } else {
-      rs.head.x += dx * posT; rs.head.y += dy * posT;
+      steerHead(rs, to, dt);
     }
 
-    const angDiff = normAngle(rs.netAngle - rs.angle);
-    rs.angle = normAngle(rs.angle + angDiff * angT);
-
     if(!rs.raw) rs.raw = [{ x: rs.head.x, y: rs.head.y }];
+    if(snapAhead !== undefined) trimAhead(rs);
 
     // Record head motion into a dense history, skipping near-duplicates.
     const head0 = rs.raw[0];
-    if(Math.hypot(rs.head.x - head0.x, rs.head.y - head0.y) > 0.35){
+    if(rs.raw.length < 2 || Math.hypot(head0.x - rs.raw[1].x, head0.y - rs.raw[1].y) > 1.5){
       rs.raw.unshift({ x: rs.head.x, y: rs.head.y });
     } else {
       head0.x = rs.head.x; head0.y = rs.head.y;
@@ -2851,7 +2899,7 @@ function netUpdate(dt){
 
   if(player && !deathOutro.active){
     const rawCursorAngle = Math.atan2(mouseScreen.y - canvas.height/2, mouseScreen.x - canvas.width/2);
-    const locked = player.co > 0; // holding to cash out: no steering, no boost (the server enforces it)
+    const locked = player.co > 0 || !!cashHold; // holding to cash out: no steering, no boost (the server enforces it)
     player.targetAngle = locked ? player.angle : rawCursorAngle;
     player.cursorAngle = player.targetAngle;
     player.boosting = !locked && (boosting || spaceDown);
@@ -2896,6 +2944,7 @@ function handleNetDeath(msg){
     player.head.x = msg.x; player.head.y = msg.y;
     if(Number.isFinite(msg.angle)) player.angle = msg.angle;
     if(player.raw && player.raw.length){ player.raw[0].x = msg.x; player.raw[0].y = msg.y; }
+    trimAhead(player);
     const count = Math.max(4, Math.round(player.length / CFG.POINT_SPACING));
     const pts = resamplePath(player.raw, CFG.POINT_SPACING, count);
     if(pts.length >= 2) player.points = pts;
