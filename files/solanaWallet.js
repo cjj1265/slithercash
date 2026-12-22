@@ -125,7 +125,7 @@ let polling = false;
 
 // Persisted. players[playerId] = { owner, address, lamports, lastSig, needsSweep, createdAt }
 // withdrawals[`${playerId}:${idempotencyKey}`] = { ..., status: pending|sending|completed|refunded }
-let store = { version: 1, players: {}, processedSignatures: [], withdrawals: {}, paused: null, feesLamports: 0, rakeLamports: 0, earningsTakenLamports: 0, settings: {}, banned: {}, skinSalesLamports: 0, referrals: {} };
+let store = { version: 1, players: {}, processedSignatures: [], withdrawals: {}, paused: null, feesLamports: 0, rakeLamports: 0, earningsTakenLamports: 0, settings: {}, banned: {}, skinSalesLamports: 0, referrals: {}, referralHalf: true };
 let earningsBusy = false;               // one earnings withdrawal at a time
 const GENESIS_NETWORKS = {
   'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG': 'devnet',
@@ -164,7 +164,9 @@ function loadStore() {
     banned: parsed.banned || {},
     skinSalesLamports: parsed.skinSalesLamports || 0,
     referrals: parsed.referrals || {},
+    referralHalf: true,
   };
+  if (!parsed.referralHalf) for (const r of Object.values(store.referrals)) if (r.sharePercent === 25) r.sharePercent = 50;
   for (const sig of store.processedSignatures) processed.add(sig);
   applyStoredSettings();
 }
@@ -521,12 +523,11 @@ function ensurePlayer(playerId, owner) {
 }
 
 /* ============================== referral codes ============================== */
-/* Codes are added by the admin. A player may enter one, once, in their first week. From then on a share of every house fee
+/* Codes are added by the admin. A player may enter one, once, at any time. From then on a share of every house fee
    that player pays goes to the code holder's game balance instead of to the house. The money is only ever a part of a fee
    just collected, so referrals can never cost more than they brought in. */
 const REFERRAL_CODE_RE = /^[A-Z0-9_]{3,16}$/;
-const REFERRAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const REFERRAL_DEFAULT_SHARE = 25, REFERRAL_MAX_SHARE = 50;
+const REFERRAL_DEFAULT_SHARE = 50, REFERRAL_MAX_SHARE = 50; // percent of the house fee: half each
 const cleanCode = (code) => String(code || '').trim().toUpperCase();
 const findCode = (code) => (Object.prototype.hasOwnProperty.call(store.referrals, code) ? store.referrals[code] : null);
 const invitesFor = (code) => Object.values(store.players).filter((p) => p.referredBy === code).length;
@@ -538,11 +539,9 @@ function referralView(code, r) {
 /** What a signed-in player sees: the code they used (or whether they still can), and any codes of their own. */
 function getReferral(playerId) {
   const player = requirePlayer(playerId);
-  const left = player.createdAt + REFERRAL_WINDOW_MS - Date.now();
   return {
     used: player.referredBy || null,
-    canEnter: !player.referredBy && left > 0,
-    daysLeft: Math.max(0, Math.ceil(left / (24 * 60 * 60 * 1000))),
+    canEnter: !player.referredBy,
     mine: Object.entries(store.referrals).filter(([, r]) => r.owner === player.owner).map(([c, r]) => referralView(c, r)),
   };
 }
@@ -551,7 +550,6 @@ function useReferralCode(playerId, input) {
   const player = requirePlayer(playerId);
   const code = cleanCode(input);
   if (player.referredBy) throw new WalletError('referral_used', 'You already used a code', 409);
-  if (Date.now() - player.createdAt >= REFERRAL_WINDOW_MS) throw new WalletError('referral_late', 'Codes can only be added in your first 7 days', 403);
   const r = findCode(code);
   if (!r || !r.active) throw new WalletError('referral_unknown', 'That code does not exist', 404);
   if (r.owner === player.owner) throw new WalletError('referral_own', 'You cannot use your own code', 400);

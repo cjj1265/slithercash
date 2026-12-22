@@ -3961,8 +3961,7 @@ solInit();
   const el = (tag, text)=>{ const n = document.createElement(tag); n.textContent = text; return n; };
   function show(d){
     intro.textContent = d.used ? 'You joined with the code ' + d.used + '.'
-      : d.canEnter ? 'Got a code from someone? Add it in your first 7 days (' + d.daysLeft + (d.daysLeft === 1 ? ' day' : ' days') + ' left). You can only add one.'
-      : 'Codes can only be added in your first 7 days.';
+      : 'Got a code from someone? Add it here. You can only add one.';
     enter.classList.toggle('sol-hidden', !d.canEnter);
     mine.textContent = '';
     for(const r of d.mine){
