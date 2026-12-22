@@ -546,6 +546,7 @@
   .help-grid section{ break-inside:avoid; padding-top:14px; }
   .sol-modal .sol-box, #deathScreen:not(.hidden) .result-wrap, #cashoutScreen:not(.hidden) .result-wrap{ animation:popIn .4s cubic-bezier(.2,.9,.3,1.25) both; }
   @keyframes popIn{ from{ opacity:0; translate:0 16px; scale:0.94; } }
+  .terms-link{ display:block; margin:8px auto 0; background:none; border:none; cursor:pointer; font:inherit; font-weight:600; color:var(--gold); text-decoration:underline; }
   .help-box .sol-title{ text-align:center; margin-bottom:6px; }
   .help-box h4{ margin:0 0 5px; font-size:10.5px; letter-spacing:1.8px; text-transform:uppercase; color:var(--gold); font-weight:700; }
   .help-box p{ font-size:12.5px; line-height:1.55; color:var(--white-muted); font-weight:500; }
@@ -840,7 +841,7 @@
     <canvas id="skinSelectPreview" width="310" height="132"></canvas>
     <div id="skinTier" class="skin-tier">COMMON</div>
     <div id="skinPriceNote" class="skin-price">Free</div>
-    <div id="skinSelectIndex" class="skin-index">1 / 28</div>
+    <div id="skinSelectIndex" class="skin-index">1 / 27</div>
     <button class="btn btn-gold" id="skinActionBtn">Use this snake</button>
     <div id="skinMsg" class="skin-msg"></div>
     <button class="btn btn-ghost" id="skinDoneBtn">Back</button>
@@ -918,7 +919,35 @@
       <section><h4>The money</h4>
       <p>With a wallet you play with real SOL. The house takes a fee from profit only (the rate shows under the buy-in box). Disconnect mid-game and you lose your buy-in. Without a wallet it's practice money, worth nothing.</p></section>
     </div>
-    <p class="help-last">Only buy in with money you're fine losing.</p>
+    <p class="help-last">Only buy in with money you're fine losing. <button type="button" class="terms-link" id="termsBtn">Terms and conditions</button></p>
+  </div>
+</div>
+
+<div id="termsModal" class="sol-modal hidden" role="dialog" aria-modal="true" aria-label="Terms and conditions">
+  <div class="sol-box help-box">
+    <button type="button" class="sol-x" data-help-close aria-label="Close">&times;</button>
+    <div class="sol-title">Terms and conditions</div>
+    <div class="help-grid">
+      <section><h4>Who can play</h4>
+      <p>You must be at least 18, or older if your local law says so, and playing for real money must be legal where you are. Checking that is your responsibility. By playing you accept these terms.</p></section>
+      <section><h4>Your risk</h4>
+      <p>You can lose your whole buy-in in seconds. SOL changes in value. Nothing here is a promise of winnings or financial advice.</p></section>
+      <section><h4>Game results</h4>
+      <p>The server decides what happens in a game, including collisions, deaths and payouts. Lag or a weak connection can affect you. If you disconnect mid-game, you lose your buy-in.</p></section>
+      <section><h4>Fees</h4>
+      <p>The house takes a share of your profit when you cash out. The current rate is shown under the buy-in box before you play.</p></section>
+      <section><h4>Your balance</h4>
+      <p>Deposits are held by the game server. Withdrawals go to your connected wallet and may be limited or paused. Blockchain transfers cannot be reversed, so check addresses and networks. You keep your own wallet and keys safe.</p></section>
+      <section><h4>Skins</h4>
+      <p>Skins only change how your snake looks. Purchases are final, have no cash value and cannot be transferred. A skin may be changed or removed.</p></section>
+      <section><h4>Fair play</h4>
+      <p>No bots, scripts, cheats, exploits, teaming to move money, or using the game to launder funds. No abusive or illegal chat messages. Breaking these rules can get you blocked.</p></section>
+      <section><h4>No guarantee</h4>
+      <p>The game is provided as it is. It may have bugs or go offline. As far as the law allows, we are not liable for indirect losses.</p></section>
+      <section><h4>Changes</h4>
+      <p>These terms may change. Playing after a change means you accept the new version.</p></section>
+    </div>
+    <p class="help-last">Practice and demo money is play money and is worth nothing.</p>
   </div>
 </div>
 
@@ -1053,15 +1082,14 @@ const SKINS = [
   { tier:'epic', animated:true, sparkle:'#ffffff', colors:['#4a2290'], glow:'#b98cff',
     colorAt:(i, L, t)=>{ const v = 0.5 + 0.5 * Math.sin(i * 0.16 - t * 0.9), w = 0.5 + 0.5 * Math.sin(i * 0.09 + t * 0.6);
       return mixHex(mixHex('#170a3a', '#5b23a8', qStep(v, 14)), '#c43d9e', qStep(w * w * 0.6, 10)); } },
-  { tier:'epic', animated:true, colors:['#7a2408'], glow:'#ff7a1a',
+  { tier:'epic', retired:true, animated:true, colors:['#7a2408'], glow:'#ff7a1a', // no longer offered: kept to hold its place
     colorAt:(i)=> Math.floor(i / 5) % 2 ? '#140c0c' : '#1d1010',
     stripes:[{ wave:0.55, w:0.17, color:(t)=> mixHex('#c63c00', '#ffb020', qStep(0.5 + 0.5 * Math.sin(t * 3), 20)) }] },
   { tier:'epic', animated:true, sparkle:'#ffffff', colors:['#bfeaff'], glow:'#d8f6ff',
     colorAt:(i, L, t)=> mixHex('#5fb8ec', '#f2fcff', qStep(0.5 + 0.5 * Math.sin(i * 0.55) * Math.cos(i * 0.21 - t * 1.2), 18)) },
   // legendary: golden dragon, rainbow flow, lightning, diamond, phantom, dollar snake
   { tier:'legendary', animated:true, sparkle:'#fff3b0', colors:['#e0a915'], glow:'#ffd75e',
-    colorAt:(i, L)=> i < Math.max(7, L * 0.1) ? '#d3262b' : mixHex('#8a5a00', '#ffd34a', qStep((i % 6) / 5, 5)),
-    stripes:[{ off:0, w:0.2, color:'#c81e24' }] },
+    colorAt:(i, L)=> i < Math.max(7, L * 0.1) ? '#d3262b' : mixHex('#8a5a00', '#ffd34a', qStep((i % 6) / 5, 5)) },
   { tier:'legendary', animated:true, colors:['#ff4d6d'], glow:'#ffffff',
     colorAt:(i, L, t)=> 'hsl(' + (Math.round((((i * 7 - t * 110) % 360) + 360) % 360 / 6) * 6) + ',95%,56%)' },
   { tier:'legendary', animated:true, colors:['#1b2350'], glow:'#7fd4ff',
@@ -1086,6 +1114,8 @@ const SKINS = [
     stripes:[{ off:-0.7, w:0.12, color:'#ffdf1f' }, { off:0.7, w:0.12, color:'#ffdf1f' }],
     decals:[{ pic:'brazil', gap:2.6, size:0.78, turn:true }] },
 ];
+/* The order the picker shows them in: by tier, whatever place each has in the list above. */
+const SKIN_ORDER = ['common','rare','epic','legendary'].flatMap(tier => SKINS.map((s, i)=> s.tier === tier && !s.retired ? i : -1).filter(i => i >= 0));
 /* ============================== SOUND ==============================
    Every sound is made by code (Web Audio), so there are no files to load or license. Browsers only allow audio
    after the player has clicked or pressed something, so the audio engine starts on the first one. Mute is
@@ -1413,7 +1443,7 @@ function spawnBot(){
   const r = Math.sqrt(Math.random()) * (CFG.WORLD_RADIUS*0.75);
   const a = Math.random()*Math.PI*2;
   const x = Math.cos(a)*r, y = Math.sin(a)*r;
-  const skinIndex = (Math.random()*SKINS.length)|0;
+  const skinIndex = SKIN_ORDER[(Math.random()*SKIN_ORDER.length)|0];
   const startLen = startLenForBuyin(randomBotBuyin());
   world.snakes.push(makeSnake(randName(), false, x, y, rand(0,Math.PI*2), skinIndex, startLen));
 }
@@ -2308,7 +2338,7 @@ let miniRunning = false, miniT = 0, miniDemoIndex = 0, miniSwitchTimer = null;
 function drawMiniPreview(){
   if(!miniRunning) return;
   miniT += 0.05;
-  renderPreviewSnake(chooseSnakeCtx, chooseSnakePreview.width, chooseSnakePreview.height, SKINS[miniDemoIndex], miniT, 1);
+  renderPreviewSnake(chooseSnakeCtx, chooseSnakePreview.width, chooseSnakePreview.height, SKINS[SKIN_ORDER[miniDemoIndex]], miniT, 1);
   requestAnimationFrame(drawMiniPreview);
 }
 function startMiniPreview(){
@@ -2316,7 +2346,7 @@ function startMiniPreview(){
   miniRunning = true;
   requestAnimationFrame(drawMiniPreview);
   clearInterval(miniSwitchTimer);
-  miniSwitchTimer = setInterval(()=>{ miniDemoIndex = (miniDemoIndex+1) % SKINS.length; }, 2200);
+  miniSwitchTimer = setInterval(()=>{ miniDemoIndex = (miniDemoIndex+1) % SKIN_ORDER.length; }, 2200);
 }
 function stopMiniPreview(){ miniRunning = false; clearInterval(miniSwitchTimer); }
 
@@ -2335,9 +2365,11 @@ let ownedSkins = new Set();                                      // paid skins t
 const skinOwned = (i)=> SOL.demo || SKINS[i].tier === 'common' || ownedSkins.has(i);
 let selectedSkinIndex = 0;   // the skin being looked at
 let equippedSkinIndex = 0;   // the skin used to play
-try{ const s = parseInt(localStorage.getItem(STORE.skin), 10); if(Number.isInteger(s) && s >= 0 && s < SKINS.length) equippedSkinIndex = s; }catch(e){}
+try{ const s = parseInt(localStorage.getItem(STORE.skin), 10); if(Number.isInteger(s) && SKIN_ORDER.includes(s)) equippedSkinIndex = s; }catch(e){}
 function equipSkin(i){ equippedSkinIndex = i; try{ localStorage.setItem(STORE.skin, String(i)); }catch(e){} }
 /** What to join with: the equipped skin, or the default if it is a paid one this wallet does not own. */
+/** The skin `by` places along from the one being looked at, going round at the ends. */
+const stepSkin = (by)=> SKIN_ORDER[(SKIN_ORDER.indexOf(selectedSkinIndex) + by + SKIN_ORDER.length) % SKIN_ORDER.length];
 const usableSkin = ()=> skinOwned(equippedSkinIndex) ? equippedSkinIndex : 0;
 const solPrice = (p)=> '◎' + p.toFixed(3);
 let bigRunning = false, bigT = 0;
@@ -2352,11 +2384,11 @@ function startBigPreview(){ if(bigRunning) return; bigRunning = true; requestAni
 function stopBigPreview(){ bigRunning = false; }
 
 function setSkin(idx){
-  selectedSkinIndex = (idx + SKINS.length) % SKINS.length;
+  selectedSkinIndex = SKIN_ORDER.includes(idx) ? idx : 0;
   const s = SKINS[selectedSkinIndex];
   skinTierEl.textContent = SKIN_TIER_LABEL[s.tier] + (s.animated ? ' · ANIMATED' : '');
   skinTierEl.style.color = SKIN_TIER_COLOR[s.tier];
-  skinSelectIndex.textContent = (selectedSkinIndex+1) + ' / ' + SKINS.length;
+  skinSelectIndex.textContent = (SKIN_ORDER.indexOf(selectedSkinIndex)+1) + ' / ' + SKIN_ORDER.length;
   skinMsg.textContent = '';
   refreshSkinAction();
 }
@@ -2397,8 +2429,8 @@ skinActionBtn.addEventListener('click', async ()=>{
   refreshSkinAction();
 });
 setSkin(equippedSkinIndex);
-document.getElementById('skinSelPrev').addEventListener('click', ()=> setSkin(selectedSkinIndex-1));
-document.getElementById('skinSelNext').addEventListener('click', ()=> setSkin(selectedSkinIndex+1));
+document.getElementById('skinSelPrev').addEventListener('click', ()=> setSkin(stepSkin(-1)));
+document.getElementById('skinSelNext').addEventListener('click', ()=> setSkin(stepSkin(1)));
 
 /* ============================== MENU BACKGROUND ============================== */
 let menuBgRunning = false;
@@ -3731,15 +3763,22 @@ function solInit(){
     helpModal.classList.remove('hidden');
     fitHelp();
   });
+  const termsModal = document.getElementById('termsModal');
   function fitHelp(){ // shrink the whole window to the screen rather than give it a scroll bar
-    if(helpModal.classList.contains('hidden')) return;
-    const box = helpModal.querySelector('.help-box');
-    const k = Math.min(1, (helpModal.clientHeight - 20) / box.offsetHeight);
-    box.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+    for(const m of [helpModal, termsModal]){
+      if(m.classList.contains('hidden')) continue;
+      const box = m.querySelector('.help-box');
+      const k = Math.min(1, (m.clientHeight - 20) / box.offsetHeight);
+      box.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+    }
   }
   window.addEventListener('resize', fitHelp);
-  helpModal.addEventListener('click', (e)=>{ if(e.target === helpModal || e.target.hasAttribute('data-help-close')) helpModal.classList.add('hidden'); });
-  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') helpModal.classList.add('hidden'); });
+  // the terms take the place of the how-to-play window
+  document.getElementById('termsBtn').addEventListener('click', ()=>{
+    helpModal.classList.add('hidden'); termsModal.classList.remove('hidden'); fitHelp();
+  });
+  for(const m of [helpModal, termsModal]) m.addEventListener('click', (e)=>{ if(e.target === m || e.target.hasAttribute('data-help-close')) m.classList.add('hidden'); });
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape'){ helpModal.classList.add('hidden'); termsModal.classList.add('hidden'); } });
 
   // Coming back to the page (from the wallet, another tab or another app): refresh at once, not up to 10s later.
   const refreshNow = ()=>{ if(SOL.connected && !document.hidden){ solRefreshBalance(solWatching()); solPollLoop(); } };
