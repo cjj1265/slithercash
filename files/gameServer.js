@@ -53,7 +53,8 @@ const CFG = {
   MIN_PLAY_SEC: process.env.MIN_PLAY_SECONDS !== undefined ? Number(process.env.MIN_PLAY_SECONDS) : 10,
 };
 
-const SKIN_COUNT = 28; // must match client's SKINS.length (and SKIN_TIERS in solanaWallet.js)
+const SKIN_COUNT = 28;
+const RETIRED_SKIN = 17; // no longer offered; anyone who asks for it gets the first skin // must match client's SKINS.length (and SKIN_TIERS in solanaWallet.js)
 const BOOST_BURN = 1.4; // length a snake burns per boost tick
 // Orbs just ahead of a head drift into its mouth. Where an orb is changes; what it is worth never does.
 const PULL_REACH = 42;        // how far beyond the mouth the pull reaches
@@ -167,7 +168,7 @@ class GameWorld {
       id, name, isPlayer, alive: true, bornAt: this.elapsed,
       protectedUntil: isPlayer ? this.elapsed + CFG.SPAWN_PROTECT_SEC : 0,
       spawnGrace: isPlayer, // protection is kept up after it runs out for as long as the snake is still inside another's body
-      skinIndex: skinIndex % SKIN_COUNT,
+      skinIndex: skinIndex % SKIN_COUNT === RETIRED_SKIN ? 0 : skinIndex % SKIN_COUNT,
       colorSeed: rand(0, 999),
       head: { x: Math.cos(a) * r, y: Math.sin(a) * r },
       angle: ang, targetAngle: ang,

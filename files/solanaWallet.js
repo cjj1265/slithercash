@@ -312,6 +312,7 @@ function buySkin(playerId, i) {
   if (isPaused()) throw new WalletError('paused', 'Purchases are paused right now. Your balance is safe.', 503);
   if (!skinIndexOk(i)) throw new WalletError('bad_skin', 'Unknown skin', 400);
   const tier = SKIN_TIERS[i];
+  if (i === 17) throw new WalletError('bad_skin', 'That skin is no longer sold', 400); // retired: see SKINS in the page
   if (tier === 'common') throw new WalletError('free_skin', 'That skin is free', 400);
   player.skins = player.skins || [];
   if (player.skins.includes(i)) throw new WalletError('already_owned', 'You already own this skin', 409);
