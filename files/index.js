@@ -259,7 +259,7 @@ async function handleApi(req, res) {
   try {
     const url = new URL(req.url, 'http://localhost');
     const route = req.method + ' ' + url.pathname;
-    const known = ['GET /api/config', 'GET /api/online', 'GET /api/login-challenge', 'POST /api/login', 'GET /api/player-deposit-address', 'GET /api/player-balance', 'POST /api/check-deposit', 'POST /api/withdraw', 'GET /api/skins', 'POST /api/buy-skin', 'POST /api/post-win', 'GET /api/demo', 'POST /api/demo', 'GET /api/chat', 'POST /api/chat', 'POST /api/demo-login', 'GET /api/referral', 'POST /api/referral'];
+    const known = ['GET /api/config', 'GET /api/online', 'GET /api/login-challenge', 'POST /api/login', 'GET /api/player-deposit-address', 'GET /api/player-balance', 'POST /api/check-deposit', 'POST /api/withdraw', 'GET /api/skins', 'POST /api/buy-skin', 'POST /api/post-win', 'GET /api/demo', 'POST /api/demo', 'GET /api/chat', 'POST /api/chat', 'POST /api/demo-login', 'GET /api/referral', 'POST /api/referral', 'GET /api/username', 'POST /api/username', 'GET /api/leaderboard'];
     if (!known.includes(route)) { sendJson(res, 404, { error: 'Not found.' }); return; }
 
     // Public and harmless: lets the page say "Devnet" or not before anyone connects a wallet.
@@ -312,6 +312,12 @@ async function handleApi(req, res) {
       sendJson(res, 200, { online: countPlayers() });
       return;
     }
+    // Public: the all-time top ten. Usernames (or shortened wallet addresses) and amounts, nothing else.
+    if (route === 'GET /api/leaderboard') {
+      if (rateLimited('leaderboard', clientIp(req), 30, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
+      sendJson(res, 200, { top: wallet.topEarners() });
+      return;
+    }
     if (route === 'GET /api/chat') {
       if (rateLimited('chatread', clientIp(req), 120, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
       const after = Number(url.searchParams.get('after')) || 0;
@@ -328,7 +334,7 @@ async function handleApi(req, res) {
       const ip = clientIp(req), now = Date.now(), wait = (chatLast.get(ip) || 0) + CHAT_GAP_MS - now;
       if (wait > 0) { sendJson(res, 429, { error: 'You can send one message every 5 seconds.', retryMs: wait }); return; }
       chatLast.set(ip, now);
-      const message = { id: ++chatSeq, name: cleanName(body.name), text, ts: now };
+      const message = { id: ++chatSeq, name: wallet.displayName(req.headers['x-player-id'], cleanName(body.name)), text, ts: now };
       chatLog.push(message);
       if (chatLog.length > CHAT_KEEP) chatLog.shift();
       sendJson(res, 200, { message });
@@ -354,6 +360,18 @@ async function handleApi(req, res) {
     const body = req.method === 'POST' ? await readJson(req, 4096) : {};
     const playerId = body.playerId || url.searchParams.get('playerId') || req.headers['x-player-id'];
     if (!wallet.isKnownPlayer(playerId)) throw new wallet.WalletError('unknown_player', 'Unknown player — connect your wallet first', 401);
+
+    if (route === 'GET /api/username') {
+      if (rateLimited('read', playerId, 60, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
+      sendJson(res, 200, wallet.getUsername(playerId));
+      return;
+    }
+
+    if (route === 'POST /api/username') {
+      if (rateLimited('username', playerId, 10, 60000)) throw new wallet.WalletError('rate_limited', 'Too many tries. Wait a minute.', 429);
+      sendJson(res, 200, wallet.setUsername(playerId, body.name));
+      return;
+    }
 
     if (route === 'GET /api/referral') {
       if (rateLimited('read', playerId, 60, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
@@ -748,7 +766,7 @@ function handleMessage(connId, msg) {
   switch (msg.t) {
     case 'join': {
       if (session.playerId) return; // already joined
-      const name = cleanName(msg.name);
+      let name = cleanName(msg.name);
       const buyin = clampNum(msg.buyin, CFG.MIN_BUYIN, CFG.MAX_BUYIN, CFG.DEFAULT_BUYIN);
       let skinIndex = Number.isInteger(msg.skinIndex) ? Math.max(0, Math.min(SKIN_COUNT - 1, msg.skinIndex)) : 0;
       const playerId = connId; // reuse the connection id as the snake id — simple and unique
@@ -800,6 +818,7 @@ function handleMessage(connId, msg) {
         world = acquireRealWorld() || realWorlds[0]; // a map with room was confirmed above
       }
 
+      name = wallet.displayName(walletId, name); // a paying player with a username always plays under it
       world.addPlayer({ id: playerId, name, buyin, skinIndex });
       session.world = world;
       session.playerId = playerId;
