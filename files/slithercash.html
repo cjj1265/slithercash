@@ -3600,7 +3600,7 @@ function syncBuyinField(){
   // The quick-pick buttons follow the box's unit, and any over the current maximum are hidden.
   document.querySelectorAll('.buyin-chips button').forEach(b => {
     const credits = Number(b.dataset.buyin);
-    showMoney(b, want ? '◎' + String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, '') : '$' + credits);
+    b.textContent = want ? String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, '') : '$' + credits; // no logo: the box beside them has it
     b.hidden = credits > maxCredits;
   });
 }
