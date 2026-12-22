@@ -123,9 +123,10 @@ const depositAndWait = async (kp, pid, addr, solAmount, expectTotal) => {
 };
 
 // ---- websocket helpers ----
+let demoCookie = ''; // the /demo password cookie, once logged in
 function wsOpen(walletId, buyin, name, skinIndex, demo) {
   return new Promise((resolve) => {
-    const ws = new WebSocket('ws://localhost:' + PORT);
+    const ws = new WebSocket('ws://localhost:' + PORT, demo && demoCookie ? { headers: { Cookie: demoCookie } } : undefined);
     const state = { ws, msgs: [], snaps: [], id: null, info: {} };
     const timer = setTimeout(() => resolve(state), 6000);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: name || 'e2e', buyin, skinIndex: skinIndex || 0, walletId, demo }));
@@ -293,7 +294,16 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   check('balance restored after cash-out', near((await balanceOf(pidA)).sol, 0.05));
 
   // ---- the public /demo page: play money against bots, never money ----
-  check('/demo serves the game page', (await fetch(BASE + '/demo')).status === 200);
+  const gate = await (await fetch(BASE + '/demo')).text();
+  check('/demo asks for a password', gate.includes('Enter the password') && !gate.includes('nameInput'));
+  check('a wrong demo password is refused', (await http_('POST', '/api/demo-login', { password: '222' })).status === 401);
+  check('the mod menu needs the password', (await http_('POST', '/api/demo', { bots: 1 })).status === 401);
+  const locked = await wsOpen(undefined, 5, 'locked', 0, true);
+  check('a demo join needs the password', !locked.id && locked.msgs.some((m) => m.t === 'error'), locked.msgs);
+  const demoLogin = await fetch(BASE + '/api/demo-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: '111' }) });
+  demoCookie = String(demoLogin.headers.get('set-cookie') || '').split(';')[0];
+  check('the right password unlocks the demo', demoLogin.status === 200 && demoCookie.startsWith('sp_demo='));
+  check('/demo then serves the game page', (await (await fetch(BASE + '/demo', { headers: { Cookie: demoCookie } })).text()).includes('nameInput'));
   const balBefore = (await balanceOf(pidA)).sol;
   const inPlayBefore = (await admin('GET', '/admin/api/status')).json.solvency.inPlaySol;
   const guest = await wsOpen(undefined, 5, 'guest', 0, true);
@@ -308,11 +318,11 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   check('a demo cash-out pays nothing into the wallet', demoOut && demoOut.net === undefined && near((await balanceOf(pidA)).sol, balBefore), demoOut);
   check('demo players are left out of the online count', (await http_('GET', '/api/online')).json.online === 0);
   // the demo's mod menu works on the public demo world only, with limits
-  const dc = await http_('POST', '/api/demo', { bots: 5, botScale: 2 });
+  const dc = await http_('POST', '/api/demo', { bots: 5, botScale: 2 }, { Cookie: demoCookie });
   check('the mod menu changes the public demo bots', dc.status === 200 && dc.json.bots === 5 && dc.json.botScale === 2, dc);
-  check('the mod menu caps the bot count', (await http_('POST', '/api/demo', { bots: 9999 })).json.bots === 40);
-  check('another website cannot use the mod menu', (await http_('POST', '/api/demo', { bots: 1 }, { Origin: 'https://evil.example' })).status === 403);
-  check('the mod menu reset restores the defaults', (await http_('POST', '/api/demo', { reset: true })).json.bots === 20);
+  check('the mod menu caps the bot count', (await http_('POST', '/api/demo', { bots: 9999 }, { Cookie: demoCookie })).json.bots === 40);
+  check('another website cannot use the mod menu', (await http_('POST', '/api/demo', { bots: 1 }, { Cookie: demoCookie, Origin: 'https://evil.example' })).status === 403);
+  check('the mod menu reset restores the defaults', (await http_('POST', '/api/demo', { reset: true }, { Cookie: demoCookie })).json.bots === 20);
   check('the mod menu never touches the real maps', (await http_('GET', '/api/online')).json.online === 0);
   guest.ws.close(); sneaky.ws.close();
 
