@@ -101,6 +101,18 @@
     <div class="card"><h2>Banned wallets</h2><div id="bans"></div><p id="banMsg" style="margin-top:6px;"></p></div>
   </div>
 
+  <div class="row"><div class="card wide"><h2>Referral codes</h2>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+      <input id="refOwner" placeholder="Their wallet address" style="flex:1 1 320px;">
+      <input id="refCode" placeholder="Code, e.g. JAKE" maxlength="16" style="width:150px;">
+      <input id="refShare" type="number" min="0" max="50" value="25" title="Percent of the house fee" style="width:80px;">
+      <button id="refAdd" class="good">Add</button>
+    </div>
+    <div id="refList"></div>
+    <p class="dim" style="margin-top:8px; font-size:12px;">The share is a percent of the house fee each invited player pays, and goes to the holder's game balance.</p>
+    <p id="refMsg" style="margin-top:6px;"></p>
+  </div></div>
+
   <div class="row"><div class="card wide"><h2>Activity by day (UTC, last 14 days)</h2>
     <div id="activityNote" class="dim" style="font-size:12px; margin-bottom:8px;"></div>
     <div id="activityBars" style="display:flex; gap:4px; align-items:flex-end; height:90px; margin-bottom:10px;"></div>
@@ -224,6 +236,7 @@ function render(s){
   renderLive(s.live || []);
   renderSettings(s.settings || {});
   renderBans(s.bans || []);
+  renderReferrals(s.referrals || []);
   renderActivity(s.activity);
   table($('audit'), ['Time', 'Action', 'Detail', 'From'],
     (s.audit || []).map(e => [e.ts ? new Date(e.ts).toLocaleString() : '', e.action || '', e.detail || '', e.ip || '']));
@@ -273,6 +286,24 @@ async function ban(p){
   refresh();
 }
 
+async function saveReferral(body, ok){
+  try { await api('/admin/api/referral', { method: 'POST', body: JSON.stringify(body) }); say('refMsg', ok, 'ok'); }
+  catch(e){ say('refMsg', e.message, 'bad'); }
+  refresh();
+}
+function renderReferrals(list){
+  const el = $('refList'); el.textContent = '';
+  if(!list.length){ el.textContent = 'No codes yet.'; el.className = 'dim'; return; }
+  el.className = '';
+  list.forEach(r => {
+    const d = document.createElement('div'); d.className = 'kv';
+    const a = document.createElement('span'); a.style.color = 'var(--text)';
+    a.textContent = r.code + ' · ' + short(r.owner) + ' · ' + r.sharePercent + '% · ' + r.invites + ' invited · ' + fmt(r.earnedSol) + ' SOL earned' + (r.active ? '' : ' · OFF');
+    d.appendChild(a);
+    d.appendChild(actionBtn(r.active ? 'Switch off' : 'Switch on', r.active ? 'danger' : 'good', () => saveReferral({ code: r.code, active: !r.active }, 'Saved.')));
+    el.appendChild(d);
+  });
+}
 function renderBans(list){
   const el = $('bans'); el.textContent = '';
   if(!list.length){ el.textContent = 'Nobody is banned.'; el.className = 'dim'; return; }
@@ -406,6 +437,7 @@ async function control(path, body, okText){
   catch(e){ $('controlMsg').textContent = e.message; $('controlMsg').className = 'bad'; }
 }
 
+$('refAdd').addEventListener('click', ()=> saveReferral({ owner: $('refOwner').value.trim(), code: $('refCode').value, sharePercent: $('refShare').value }, 'Saved. The code works now.'));
 $('tokenBtn').addEventListener('click', signIn);
 $('tokenInput').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') signIn(); });
 $('signOut').addEventListener('click', ()=> signOut());

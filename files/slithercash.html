@@ -685,12 +685,22 @@
   @media (max-width:700px){
     .top-right{ top:14px; right:12px; gap:7px; }
     #startScreen .top-right .pnl-btn{ padding:0 11px; }
+    .top-right{ gap:6px; }
+    .bal-pill{ padding:0 10px; gap:6px; }
+    #startScreen .top-right .sol-connect-btn, .top-right .acct-btn{ padding:0 10px; font-size:12px; }
     .top-right .pnl-btn span{ display:none; }
     #startScreen .brand-row{ top:80px; left:14px; height:auto; }
     #startScreen .choose-snake-btn span{ display:none; }
     .demo-badge, html.frame .demo-badge{ top:auto; bottom:84px; }
     #startScreen .menu-logo{ font-size:40px; margin-bottom:18px; }
   }
+
+  .ref-enter{ margin-top:14px; }
+  .ref-enter input{ width:100%; height:44px; margin-bottom:10px; border-radius:13px; text-align:center; text-transform:uppercase; font-family:var(--font); font-weight:800; font-size:16px; letter-spacing:2px; color:var(--gold-bright); background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); }
+  .ref-enter input::placeholder{ text-transform:none; letter-spacing:0; font-weight:600; color:var(--dim); }
+  .ref-card{ margin-top:14px; padding:12px 14px; border-radius:13px; background:rgba(255,255,255,0.04); border:1px solid var(--hairline); text-align:left; font-size:12.5px; color:var(--white-muted); }
+  .ref-card b{ display:block; font-size:20px; letter-spacing:2px; color:var(--gold-bright); }
+  .ref-card button{ margin-top:8px; padding:7px 12px; border-radius:9px; cursor:pointer; font-family:var(--font); font-weight:700; font-size:12px; color:var(--white-muted); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); }
 </style>
 </head>
 <body>
@@ -777,6 +787,7 @@
       <span id="walletAmount">$0.00</span>
     </div>
     <button type="button" class="pnl-btn" id="pnlBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8"/></svg><span>PnL History</span></button>
+    <button type="button" class="pnl-btn" id="refBtn" title="Referral codes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.5-5.5 6-5.5s6 2.2 6 5.5M18 8v6M15 11h6"/></svg><span>Referral</span></button>
     <button type="button" class="sol-connect-btn" id="solConnectBtn" aria-haspopup="listbox" aria-expanded="false">Select Wallet</button>
     <div class="acct sol-hidden" id="acct">
       <button type="button" class="acct-btn" id="acctBtn" aria-expanded="false">Wallet</button>
@@ -948,6 +959,20 @@
       <p>These terms may change. Playing after a change means you accept the new version.</p></section>
     </div>
     <p class="help-last">Practice and demo money is play money and is worth nothing.</p>
+  </div>
+</div>
+
+<div id="refModal" class="sol-modal hidden" role="dialog" aria-modal="true" aria-label="Referral codes">
+  <div class="sol-box">
+    <button type="button" class="sol-x" data-ref-close aria-label="Close">&times;</button>
+    <div class="sol-title">Referral code</div>
+    <div class="sol-sub" id="refIntro"></div>
+    <div class="ref-enter sol-hidden" id="refEnter">
+      <input id="refInput" type="text" maxlength="16" placeholder="Enter a code" autocomplete="off" spellcheck="false" aria-label="Referral code">
+      <button type="button" class="btn btn-gold" id="refApply">Apply code</button>
+    </div>
+    <div id="refMine"></div>
+    <div class="sol-status" id="refStatus" role="alert"></div>
   </div>
 </div>
 
@@ -3929,6 +3954,44 @@ solInit();
   document.addEventListener('pointerdown', (e)=>{ if(!acct.contains(e.target)) set(false); });
   window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') set(false); });
   ['solDepositBtn', 'solWithdrawBtn'].forEach(id => document.getElementById(id).addEventListener('click', ()=> set(false)));
+})();
+(function(){ // referral codes: enter the one you were given, and see how your own is doing
+  const modal = document.getElementById('refModal'), intro = document.getElementById('refIntro'), enter = document.getElementById('refEnter'),
+        mine = document.getElementById('refMine'), input = document.getElementById('refInput'), status = document.getElementById('refStatus');
+  const el = (tag, text)=>{ const n = document.createElement(tag); n.textContent = text; return n; };
+  function show(d){
+    intro.textContent = d.used ? 'You joined with the code ' + d.used + '.'
+      : d.canEnter ? 'Got a code from someone? Add it in your first 7 days (' + d.daysLeft + (d.daysLeft === 1 ? ' day' : ' days') + ' left). You can only add one.'
+      : 'Codes can only be added in your first 7 days.';
+    enter.classList.toggle('sol-hidden', !d.canEnter);
+    mine.textContent = '';
+    for(const r of d.mine){
+      const card = el('div', ''); card.className = 'ref-card';
+      card.append('Your code', el('b', r.code), r.invites + (r.invites === 1 ? ' player' : ' players') + ' joined · ' + r.earnedSol.toFixed(4) + ' SOL earned · you get ' + r.sharePercent + '% of their house fees' + (r.active ? '' : ' · switched off'));
+      const copy = el('button', 'Copy code'); copy.type = 'button';
+      copy.addEventListener('click', ()=> navigator.clipboard.writeText(r.code).then(()=>{ copy.textContent = 'Copied'; }).catch(()=>{}));
+      card.append(el('br', ''), copy);
+      mine.append(card);
+    }
+  }
+  async function open(){
+    status.textContent = ''; mine.textContent = ''; enter.classList.add('sol-hidden');
+    modal.classList.remove('hidden');
+    if(!SOL.connected){ intro.textContent = SOL.demo ? 'Referral codes are for real-money play, not the demo.' : 'Select your wallet first, then you can enter a referral code.'; return; }
+    intro.textContent = 'Loading…';
+    try{ show(await solApi('/api/referral')); }catch(e){ intro.textContent = e.message; }
+  }
+  async function apply(){
+    status.textContent = '';
+    if(!input.value.trim()) return;
+    try{ show(await solApi('/api/referral', { method: 'POST', body: JSON.stringify({ code: input.value }) })); input.value = ''; status.textContent = 'Code added.'; }
+    catch(e){ status.textContent = e.message; }
+  }
+  document.getElementById('refBtn').addEventListener('click', open);
+  document.getElementById('refApply').addEventListener('click', apply);
+  input.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') apply(); });
+  modal.addEventListener('click', (e)=>{ if(e.target === modal || e.target.hasAttribute('data-ref-close')) modal.classList.add('hidden'); });
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') modal.classList.add('hidden'); });
 })();
 (function(){ // the PnL history window
   const modal = document.getElementById('pnlModal');

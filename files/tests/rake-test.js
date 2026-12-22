@@ -125,6 +125,36 @@ function sign(kp, msg) {
     check('the ledger records earnings_start and earnings_ok', ledgerTypes.includes('earnings_start') && ledgerTypes.includes('earnings_ok'), ledgerTypes.slice(-6));
   }
 
+  console.log('\n-- referral codes --');
+  const signIn = (k) => { const c = wallet.createLoginChallenge(k.publicKey.toBase58()); return wallet.completeLogin(k.publicKey.toBase58(), c.message, sign(k, c.message)).playerId; };
+  const code = (fn) => { try { fn(); return null; } catch (e) { return e.code; } };
+  const holder = Keypair.generate(), friend = signIn(Keypair.generate());
+  wallet.setReferralCode({ owner: holder.publicKey.toBase58(), code: 'jake', sharePercent: 25 });
+  check('a bad wallet address is refused', code(() => wallet.setReferralCode({ owner: 'nope', code: 'ABC' })) === 'bad_wallet');
+  check('a share above the limit is refused', code(() => wallet.setReferralCode({ owner: holder.publicKey.toBase58(), code: 'BIG', sharePercent: 90 })) === 'bad_share');
+  check('a taken code cannot move to another wallet', code(() => wallet.setReferralCode({ owner: game.publicKey.toBase58(), code: 'JAKE' })) === 'code_taken');
+  check('an unknown code is refused', code(() => wallet.useReferralCode(friend, 'ZZZ')) === 'referral_unknown');
+  check('a code works in any case', wallet.useReferralCode(friend, ' Jake ').used === 'JAKE');
+  check('only one code per wallet', code(() => wallet.useReferralCode(friend, 'JAKE')) === 'referral_used');
+  const holderId = signIn(holder); // signs in after the code was added
+  check('nobody can use their own code', code(() => wallet.useReferralCode(holderId, 'JAKE')) === 'referral_own');
+  const houseBefore = await fees();
+  r = wallet.settleCashout(friend, 105, 5); // 100 credits of profit
+  const fee = 100 * expectPct / 100;
+  check('the player pays the same fee as anyone', near(r.feeCredits, fee) && near(r.netCredits, 105 - fee), r);
+  check('the code holder gets a quarter of the fee', near(wallet.getPlayerBalance(holderId).credits, fee * 0.25, 1e-6), wallet.getPlayerBalance(holderId));
+  check('the house keeps the rest', near(await fees() - houseBefore, fee * 0.75, 1e-6));
+  const mine = wallet.getReferral(holderId).mine[0];
+  check('the holder sees invites and earnings', mine.invites === 1 && near(mine.earnedSol * 100, fee * 0.25, 1e-6), mine);
+  wallet.setReferralCode({ code: 'JAKE', active: false });
+  wallet.settleCashout(friend, 105, 5);
+  check('a switched off code earns nothing', near(wallet.getPlayerBalance(holderId).credits, fee * 0.25, 1e-6));
+  const late = signIn(Keypair.generate()), realNow = Date.now;
+  Date.now = () => realNow() + 8 * 24 * 3600 * 1000;
+  check('no code after the first 7 days', code(() => wallet.useReferralCode(late, 'JAKE')) === 'referral_late');
+  Date.now = realNow;
+  check('codes are saved to disk', !!JSON.parse(fs.readFileSync(data, 'utf8')).referrals.JAKE);
+
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })();

@@ -86,6 +86,22 @@ const worlds = [realWorlds[0], practiceWorld];
 // code ever touches, so nothing in it can reach the real maps or a balance. It only runs while someone is in it, and it
 // takes a limited number of players, so it cannot slow the real game down. (On `npm run demo` the practice world is it.)
 const PUBLIC_DEMO_MAX_PLAYERS = 20;
+// The /demo page is behind a password (set DEMO_PASSWORD to change it, or to nothing to open the page to everyone).
+// The right password gives the browser a cookie, good until the server restarts.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD !== undefined ? process.env.DEMO_PASSWORD : '111';
+const DEMO_COOKIE_KEY = crypto.randomBytes(32);
+const demoToken = () => crypto.createHmac('sha256', DEMO_COOKIE_KEY).update(DEMO_PASSWORD).digest('hex');
+function demoUnlocked(req) {
+  if (!DEMO_PASSWORD) return true;
+  const m = /(?:^|;\s*)sp_demo=([a-f0-9]{64})/.exec(String(req.headers.cookie || ''));
+  return !!m && crypto.timingSafeEqual(Buffer.from(m[1]), Buffer.from(demoToken()));
+}
+const DEMO_GATE_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex"><title>SnakePay demo</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0f0c;color:#f4efe0;font-family:system-ui,sans-serif}
+form{width:100%;max-width:320px;padding:26px;border-radius:20px;background:#0f1311;border:1px solid rgba(240,194,74,0.28);text-align:center}h1{font-size:28px;font-style:italic;margin-bottom:4px}h1 span{color:#f0c24a}p{font-size:13px;color:#9aa19d;margin-bottom:16px}
+input,button{width:100%;height:46px;border-radius:13px;font:inherit;font-size:15px}input{background:#ffffff0a;border:1px solid #ffffff1f;color:inherit;text-align:center;margin-bottom:10px}button{border:0;background:#f0c24a;color:#1a1204;font-weight:800;cursor:pointer}#msg{margin:10px 0 0;color:#e6465c;min-height:18px}</style></head>
+<body><form id="f"><h1>snakepay<span>.lol</span></h1><p>Enter the password to open the demo.</p><input id="pw" type="password" autocomplete="off" aria-label="Password" autofocus><button>Open demo</button><p id="msg" role="alert"></p></form>
+<script>document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('msg');m.textContent='';try{const r=await fetch('/api/demo-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});if(r.ok){location.reload();return;}m.textContent=(await r.json()).error||'Something went wrong.';}catch(x){m.textContent='Could not reach the server.';}});</script></body></html>`;
 const PUBLIC_DEMO_DEFAULTS = { bots: 20, botScale: 3, radius: 1800, ambientOrbs: 450 };
 const PUBLIC_DEMO_MAX_BOTS = 40; // visitors can change the bots, but not past what the server can carry
 const publicDemoWorld = DEMO_MODE ? null : new GameWorld(PUBLIC_DEMO_DEFAULTS);
@@ -243,7 +259,7 @@ async function handleApi(req, res) {
   try {
     const url = new URL(req.url, 'http://localhost');
     const route = req.method + ' ' + url.pathname;
-    const known = ['GET /api/config', 'GET /api/online', 'GET /api/login-challenge', 'POST /api/login', 'GET /api/player-deposit-address', 'GET /api/player-balance', 'POST /api/check-deposit', 'POST /api/withdraw', 'GET /api/skins', 'POST /api/buy-skin', 'POST /api/post-win', 'GET /api/demo', 'POST /api/demo', 'GET /api/chat', 'POST /api/chat'];
+    const known = ['GET /api/config', 'GET /api/online', 'GET /api/login-challenge', 'POST /api/login', 'GET /api/player-deposit-address', 'GET /api/player-balance', 'POST /api/check-deposit', 'POST /api/withdraw', 'GET /api/skins', 'POST /api/buy-skin', 'POST /api/post-win', 'GET /api/demo', 'POST /api/demo', 'GET /api/chat', 'POST /api/chat', 'POST /api/demo-login', 'GET /api/referral', 'POST /api/referral'];
     if (!known.includes(route)) { sendJson(res, 404, { error: 'Not found.' }); return; }
 
     // Public and harmless: lets the page say "Devnet" or not before anyone connects a wallet.
@@ -254,7 +270,19 @@ async function handleApi(req, res) {
     // Demo controls: how many bots, how big, how big the arena. On `npm run demo` they change the practice world on this
     // computer. On the live site they change only the public /demo world, which is shared by everyone in it, so they are
     // capped, limited per visitor, and never wipe the snakes already playing. No real-money map is ever touched.
+    if (route === 'POST /api/demo-login') {
+      if (!publicDemoWorld) { sendJson(res, 404, { error: 'Not found.' }); return; }
+      if (!verifyWsOrigin(req) || !String(req.headers['content-type'] || '').startsWith('application/json')) { sendJson(res, 403, { error: 'Forbidden' }); return; }
+      if (rateLimited('demologin', clientIp(req), 10, 60000)) throw new wallet.WalletError('rate_limited', 'Too many tries. Wait a minute.', 429);
+      const body = await readJson(req, 1024);
+      if (String(body.password || '') !== DEMO_PASSWORD) { sendJson(res, 401, { error: 'Wrong password.' }); return; }
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.setHeader('Set-Cookie', 'sp_demo=' + demoToken() + '; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax' + secure);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
     if (route === 'GET /api/demo' || route === 'POST /api/demo') {
+      if (!DEMO_MODE && !demoUnlocked(req)) { sendJson(res, 401, { error: 'The demo needs its password.' }); return; }
       const dw = DEMO_MODE ? practiceWorld : publicDemoWorld;
       let resetDone = false;
       if (route === 'POST /api/demo') {
@@ -326,6 +354,18 @@ async function handleApi(req, res) {
     const body = req.method === 'POST' ? await readJson(req, 4096) : {};
     const playerId = body.playerId || url.searchParams.get('playerId') || req.headers['x-player-id'];
     if (!wallet.isKnownPlayer(playerId)) throw new wallet.WalletError('unknown_player', 'Unknown player — connect your wallet first', 401);
+
+    if (route === 'GET /api/referral') {
+      if (rateLimited('read', playerId, 60, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
+      sendJson(res, 200, wallet.getReferral(playerId));
+      return;
+    }
+
+    if (route === 'POST /api/referral') {
+      if (rateLimited('referral', playerId, 10, 60000)) throw new wallet.WalletError('rate_limited', 'Too many tries. Wait a minute.', 429);
+      sendJson(res, 200, wallet.useReferralCode(playerId, body.code));
+      return;
+    }
 
     if (route === 'GET /api/player-deposit-address') {
       if (rateLimited('read', playerId, 60, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
@@ -473,6 +513,7 @@ function audit(req, action, detail) {
  *   POST /admin/api/test-alert     -> sends a test message to ALERT_WEBHOOK_URL
  *   POST /admin/api/settings { changes:{key:value} } -> change limits, the fee, the cash-out hold (bounded, logged)
  *   POST /admin/api/kick { snakeId, forfeit? }       -> remove a player from the game (pays out, or forfeits)
+ *   POST /admin/api/referral { owner, code, sharePercent?, active? } -> add or change a referral code
  *   POST /admin/api/ban { owner, reason? } / POST /admin/api/unban { owner } -> block / allow a wallet from buying in
  */
 async function handleAdmin(req, res) {
@@ -535,6 +576,12 @@ async function handleAdmin(req, res) {
       wallet.unbanWallet(String(body.owner || ''), 'admin');
       audit(req, 'unban', String(body.owner || ''));
       sendJson(res, 200, { ok: true });
+    } else if (route === 'POST /admin/api/referral') {
+      if (rateLimited('admin-actions', clientIp(req), 60, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
+      const body = await readJson(req, 2048);
+      const saved = wallet.setReferralCode(body);
+      audit(req, 'referral code', saved.code + ' share ' + saved.sharePercent + '% ' + (saved.active ? 'on' : 'off'));
+      sendJson(res, 200, { ok: true, referral: saved });
     } else if (route === 'POST /admin/api/withdraw-earnings') {
       // The destination is OWNER_ADDRESS from the environment; the request only says how much.
       if (rateLimited('admin-earnings', clientIp(req), 10, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
@@ -584,6 +631,11 @@ const httpServer = http.createServer((req, res) => {
   }
   if (req.url === '/admin' || req.url.startsWith('/admin/') || req.url.startsWith('/admin?')) {
     handleAdmin(req, res);
+    return;
+  }
+  if (publicDemoWorld && /^\/demo\/?(\?|$)/.test(req.url) && !demoUnlocked(req)) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
+    res.end(DEMO_GATE_HTML);
     return;
   }
   if (req.url === '/' || req.url === '/index.html' || req.url === '/slithercash.html' || /^\/demo\/?(\?|$)/.test(req.url)) {
@@ -657,7 +709,7 @@ setInterval(() => {
 
 attachWebSocketServer(httpServer, (conn, req) => {
   const connId = 'c' + (connCounter++);
-  const session = { conn, playerId: null, world: null, joined: false, idleSince: Date.now() };
+  const session = { conn, playerId: null, world: null, joined: false, idleSince: Date.now(), demoOk: demoUnlocked(req) };
   sessions.set(connId, session);
   const joinTimer = setTimeout(() => { if (!session.joined) conn.close(1008, 'join timeout'); }, WS_JOIN_TIMEOUT_MS);
 
@@ -708,6 +760,7 @@ function handleMessage(connId, msg) {
       // The demo is decided first and returns to nothing below that moves money: any walletId sent with it is ignored.
       const demo = msg.demo === true;
       if (demo && publicDemoWorld) {
+        if (!session.demoOk) { session.conn.send({ t: 'error', message: 'Reload the demo page and enter its password.' }); return; }
         world = publicDemoWorld;
         if (world.playerCount() >= PUBLIC_DEMO_MAX_PLAYERS) {
           session.conn.send({ t: 'error', message: 'The demo is full right now. Try again in a minute.' });
