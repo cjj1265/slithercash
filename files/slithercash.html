@@ -3260,7 +3260,7 @@ function handleDisconnect(){
   deathScreen.classList.add('hidden');
   cashoutScreen.classList.add('hidden');
   netSnakes.clear();
-  alert('Lost connection to the game server. Returning to the menu.');
+  alert('Lost connection to the game server. Returning to the menu.\n\nIf the server restarted, what your snake was worth goes back to your balance. If your own connection dropped, the snake is lost.');
   goToMenu(null);
 }
 
@@ -3771,6 +3771,65 @@ async function solDisconnect(){
 }
 
 /* ---------- Deposit modal ---------- */
+/* The QR code is drawn here, by this page. A code made by some other website could be made to show some other address.
+   One fixed size (version 4, 33 x 33, lowest error correction) holds up to 78 characters; a Solana address is at most 44. */
+function qrMatrix(text){
+  const N = 33, data = new TextEncoder().encode(text);
+  if(data.length > 78) throw new Error('too long for this QR code');
+  const bits = [], put = (v, n)=>{ for(let i = n - 1; i >= 0; i--) bits.push(v >> i & 1); };
+  put(4, 4); put(data.length, 8); data.forEach(b => put(b, 8)); put(0, 4);
+  const words = [];
+  for(let i = 0; i < bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  for(let pad = 0xEC; words.length < 80; pad ^= 0xEC ^ 0x11) words.push(pad);
+  // 20 error correction words (Reed-Solomon over GF(256))
+  const mul = (a, b)=>{ let r = 0; for(; b; b >>= 1){ if(b & 1) r ^= a; a = a << 1 ^ (a & 128 ? 0x11D : 0); } return r; };
+  let gen = [1];
+  for(let i = 0, root = 1; i < 20; i++, root = mul(root, 2)){
+    const next = gen.concat(0);
+    gen.forEach((g, j)=>{ next[j + 1] ^= mul(g, root); });
+    gen = next;
+  }
+  const rem = words.concat(new Array(20).fill(0));
+  for(let i = 0; i < 80; i++){ const f = rem[i]; if(f) gen.forEach((g, j)=>{ rem[i + j] ^= mul(g, f); }); }
+  const all = words.concat(rem.slice(80));
+
+  const m = Array.from({ length: N }, ()=> new Array(N).fill(null));
+  const square = (cx, cy, r, dark)=>{ // a finder or alignment pattern, with its white edge
+    for(let y = -r; y <= r; y++) for(let x = -r; x <= r; x++) if(m[cy + y] && cx + x >= 0 && cx + x < N) m[cy + y][cx + x] = dark(Math.max(Math.abs(x), Math.abs(y)));
+  };
+  for(const [x, y] of [[3, 3], [N - 4, 3], [3, N - 4]]) square(x, y, 4, d => d !== 2 && d !== 4);
+  square(26, 26, 2, d => d !== 1);
+  for(let i = 8; i < N - 8; i++) m[6][i] = m[i][6] = i % 2 === 0;
+  // which correction level (L) and mask (0) this is, written twice
+  const fmt = 0b111011111000100;
+  for(let i = 0; i < 15; i++){
+    const on = (fmt >> i & 1) === 1;
+    if(i < 6) m[i][8] = on; else if(i < 8) m[i + 1][8] = on; else m[N - 15 + i][8] = on;
+    if(i < 8) m[8][N - 1 - i] = on; else if(i < 9) m[8][7] = on; else m[8][14 - i] = on;
+  }
+  m[N - 8][8] = true;
+  let k = 0;
+  for(let right = N - 1; right > 0; right -= 2){
+    if(right === 6) right = 5;
+    for(let v = 0; v < N; v++) for(let j = 0; j < 2; j++){
+      const x = right - j, y = (right + 1 & 2) === 0 ? N - 1 - v : v;
+      if(m[y][x] !== null) continue;
+      const bit = k < 800 ? all[k >> 3] >> (7 - (k & 7)) & 1 : 0;
+      k++;
+      m[y][x] = (bit ^ ((x + y) % 2 === 0 ? 1 : 0)) === 1;
+    }
+  }
+  return m;
+}
+function qrImage(text){
+  const m = qrMatrix(text), cell = 8, edge = 2, c = document.createElement('canvas');
+  c.width = c.height = (m.length + edge * 2) * cell;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#000';
+  m.forEach((row, y)=> row.forEach((on, x)=>{ if(on) g.fillRect((x + edge) * cell, (y + edge) * cell, cell, cell); }));
+  return c.toDataURL();
+}
 async function solOpenDeposit(){
   const addrEl = document.getElementById('depositAddr');
   const qr = document.getElementById('depositQr');
@@ -3782,7 +3841,7 @@ async function solOpenDeposit(){
   try{
     const d = await solApi('/api/player-deposit-address');
     addrEl.textContent = d.address;
-    qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=0&data=' + encodeURIComponent(d.address);
+    qr.src = qrImage(d.address);
     document.getElementById('depositMin').textContent = d.minDepositSol;
     SOL.rate = d.rate || SOL.rate;
     SOL.limits = d.limits || SOL.limits;

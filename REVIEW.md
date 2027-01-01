@@ -27,7 +27,7 @@ A browser snake game with a stake (the project's original name, SlitherCash, sur
 
 ## How money moves
 
-**1. Identity (login).** `createLoginChallenge` / `completeLogin` (`solanaWallet.js:250`, `:270`). The server issues a one-time message; the wallet signs it with ed25519; the server verifies with Node `crypto`. The `playerId` is `HMAC(masterKey, "player:" + publicKey)`, an unguessable bearer secret derived from the wallet, so the same wallet always gets the same balance back. Challenges are single-use and expire in 5 minutes. The `playerId` is the only credential for balance reads, buy-ins and withdrawals.
+**1. Identity (login).** `createLoginChallenge` / `completeLogin` (`solanaWallet.js:250`, `:270`). The server issues a one-time message; the wallet signs it with ed25519; the server verifies with Node `crypto`. The `playerId` is `HMAC(masterKey, "player:" + publicKey)`, an unguessable bearer secret derived from the wallet, so the same wallet always gets the same balance back. Challenges are single-use and expire in 5 minutes. The page never gets the bare id: it gets a pass (`sessionToken`: id, end date, HMAC) that lasts 24 hours and is the only credential for balance reads, buy-ins and withdrawals. The id alone opens nothing, and logs and the admin page only carry a hash of it (`idTag`).
 
 **2. Deposit.** Each player has their own deposit address: `Keypair.fromSeed(HMAC(masterKey, "deposit:" + playerId))`. The poller (`pollDeposits` `:776`, every 30s):
 - finds registered addresses holding lamports (finalized commitment),
@@ -46,19 +46,21 @@ The page can also ask for an on-demand check of **one** player's deposit (`POST 
 
 So the total value in a world (`totalValue`, `:98`) never increases. It can only decrease when the 700-orb cap trims old orbs.
 
-**5. Cash-out.** `requestCashout` queues an event; `drainEvents` (`index.js:435`) calls `settleCashout` (`solanaWallet.js:340`), which credits the amount minus the **house fee**: `RAKE_PERCENT` (default 5) of the profit above the buy-in; nothing if cashing out at or below the buy-in. The credit does not depend on the socket still being open. Dropping the connection mid-game **forfeits** the stake.
+**5. Cash-out.** `requestCashout` queues an event; `drainEvents` (`index.js:435`) calls `settleCashout` (`solanaWallet.js:340`), which credits the amount minus the **house fee**: `RAKE_PERCENT` (default 5) of the profit above the buy-in; nothing if cashing out at or below the buy-in. The credit does not depend on the socket still being open. Dropping the connection mid-game **forfeits** the stake: the snake dies and its worth goes on the map (`forfeit`).
+
+**Restarts.** Every `save()` also writes what each open game is worth (`openStakes` in `index.js`), and it is saved every 3 seconds while anyone plays. On start, `returnStakes` puts those amounts back on balances, once.
 
 **6. Withdrawal.** `withdraw` (`:599`). Everything up to and including the balance deduction is **synchronous**, so concurrent requests cannot overspend or reuse a key. Checks, in order: idempotency key, destination equals the wallet that signed in, minimum 0.001 SOL, balance, pause, per-request cap, per-player 24h cap, global 24h cap. Then:
 - deduct and persist a `pending` record;
 - `sendWithdrawal` (`:552`): check the game wallet can pay, build and sign the transaction, **persist the signature before broadcasting**, send, confirm;
-- on a definite failure, refund; on an ambiguous one, `settleWithdrawal` (`:536`) asks the chain and refunds only if the transaction failed or its blockhash expired;
+- if anything goes wrong after signing, even a clear "rejected", `settleWithdrawal` asks the chain and refunds only if the transaction failed there or its blockhash expired (finalized height, read before the status, plus a margin);
 - `reconcileWithdrawals` (`:668`) finishes anything left half-done after a crash.
 
 **7. House earnings** (`withdrawEarnings`, admin only). The fees from cash-outs stay in the game wallet as surplus; `store.rakeLamports` counts them and `store.earningsTakenLamports` counts what has been taken. The admin page can send them to **`OWNER_ADDRESS` only**, an address set in the server environment: a request carries only an amount and an idempotency key, never a destination, so a stolen admin token still cannot redirect the money. Rules, in order: only fees collected and not yet taken; the site must not be paused; the wallet must be solvent on a fresh look at the chain; afterwards it must still hold `EARNINGS_RESERVE_SOL` (default 0.005) more than it owes players; one at a time. It then uses the same crash-safe send as player withdrawals (`sendWithdrawal`: signature persisted before broadcast, refund only on proven failure), marked `kind: 'earnings'` so it is excluded from the player daily caps and from the "owed" side of the solvency check, and it raises a Discord alert when it completes.
 
 ## What protects it
 
-- **Limits** (env-configurable): $20 max buy-in; 0.2 SOL per withdrawal; 0.5 SOL per player per 24h; 2 SOL per 24h across everyone.
+- **Limits** (env-configurable): $20 max buy-in; 0.2 SOL per withdrawal; 0.5 SOL per player per 24h; 2 SOL per 24h across everyone. Players' own deposits do not count towards that last one (so nobody can use it up for the rest by moving their own money), but everything together stops at 5 times it.
 - **Pause switch** (`setPaused`): stops buy-ins and withdrawals, never stops crediting deposits or cash-outs. Persisted; `WALLET_PAUSED=1` forces it.
 - **Solvency check** (`computeSolvency` `:398`, `checkSolvency` `:430`, every poll): `holds = game wallet + credited-but-unswept deposits`; `owes = player balances + value in play in the real world + withdrawals in flight`; network fees absorbed by the game wallet are added back. Two failures in a row auto-pause and alert.
 - **Separate worlds:** practice players and bots hold value nobody paid for, so they live in a different `GameWorld` and never share a map with real-money players.
@@ -76,6 +78,7 @@ From `files/` (Node 18+, after `npm install`):
 npm run test:economy   # value conservation in the game simulation (seconds)
 npm run test:fee       # cash-out fee maths and the earnings withdrawal rules, 24 checks (seconds)
 npm run test:ws        # WebSocket attack tests against wsProtocol.js with a raw TCP client (seconds)
+npm run test:security  # one test per hole found in the January 2027 review (half a minute)
 npm run test:wallet    # end-to-end: 128 checks, a few minutes
 ```
 
@@ -93,7 +96,8 @@ npm run test:wallet    # end-to-end: 128 checks, a few minutes
 4. **Practice snakes could feed real players.** They shared a map. Fixed with separate worlds.
 5. **Death silently kept ~47% of a stake.** Replaced by an explicit, disclosed fee on profit.
 6. **Stored XSS through player names.** The leaderboard built HTML from other players' names, so a hostile name could run script in every player's page and read the wallet id from the requests it makes. Fixed twice over: names are cleaned on the server, and the client sets them as text only.
-7. **Disconnected players stayed in the game.** Node's http server keeps upgraded sockets half-open, so a client that hung up without a WebSocket close frame never produced a `close` event: the snake stayed on the map and the connection was counted forever. Found by the new WebSocket tests and fixed in `wsProtocol.js`.
+7. **January 2027 review.** One message could crash the server, another could freeze it; a restart lost every open stake; a withdrawal could be refunded as well as paid; one person could use up the shared daily limit; anyone could chat as Admin; the deposit QR code came from another website; player ids were in the logs; the owner could take out network fees already spent. Each has a test in `tests/security.test.js`.
+8. **Disconnected players stayed in the game.** Node's http server keeps upgraded sockets half-open, so a client that hung up without a WebSocket close frame never produced a `close` event: the snake stayed on the map and the connection was counted forever. Found by the new WebSocket tests and fixed in `wsProtocol.js`.
 
 ## Known gaps and risks (my honest list)
 
@@ -105,7 +109,7 @@ npm run test:wallet    # end-to-end: 128 checks, a few minutes
 - **Dust.** Deposits under 0.01 SOL are not credited but are swept into the game wallet along with the next real deposit, so the house keeps them.
 - **RPC trust.** Deposit amounts come from the RPC's answer. A malicious or buggy RPC could misreport. Finalized commitment narrows but does not remove this.
 - **Float credits in the simulation.** Lamports are exact, but the game works in float credits; conversions round to the nearest lamport.
-- **Bearer secret.** The `playerId` is a bearer token held in the page's memory. Cross-site scripting on the page would expose it. Withdrawals can only go to the signing wallet, which limits what a stolen id can do.
+- **Bearer secret.** The sign-in pass is a bearer token held in the page's memory, good for 24 hours. Cross-site scripting on the page would expose it. Withdrawals can only go to the signing wallet, which limits what a stolen id can do.
 - **Legal and compliance** are out of scope here and are the owner's responsibility.
 
 ## Where I would like a second opinion

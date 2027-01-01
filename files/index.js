@@ -121,6 +121,23 @@ function acquireRealWorld() {
 function realWorldOf(snakeId) { for (const w of realWorlds) if (w.snakes.has(snakeId)) return w; return null; }
 /** Everything in play across every real map, in credits: what the solvency check compares against the money held. */
 function realValueInPlay() { let t = 0; for (const w of realWorlds) t += w.totalValue(); return t; }
+/**
+ * What every paying player would be owed if the server stopped this instant, saved with the balances (see saveStakes in
+ * solanaWallet.js) so that a restart or a crash gives it back. A snake is worth its length; a cash-out that is decided but
+ * not yet credited is worth its amount; a dead snake is worth nothing.
+ */
+function openStakes() {
+  const out = [];
+  for (const [snakeId, stake] of walletByPlayer) {
+    const world = realWorldOf(snakeId);
+    let credits = 0;
+    if (world) credits = world.snakes.get(snakeId).length / CFG.LEN_PER_DOLLAR;
+    else if (stake.joining) credits = stake.buyin;
+    else for (const w of realWorlds) for (const e of w.events) if (e.type === 'cashout_result' && e.targetId === snakeId) credits = e.data.amount;
+    if (credits > 0) out.push({ playerId: stake.walletId, credits });
+  }
+  return out;
+}
 function realPlayerCount() { let n = 0; for (const w of realWorlds) n += w.snakes.size; return n; }
 
 /** connId -> { conn: WSConnection, playerId: string|null, world: GameWorld|null } */
@@ -153,6 +170,9 @@ const CORS_ORIGINS = (process.env.CORS_ORIGIN || '').split(',').map((s) => s.tri
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const TRUST_CLOUDFLARE = process.env.TRUST_CLOUDFLARE === '1';
 const ORIGIN_SECRET = process.env.ORIGIN_SECRET || '';
+// On Render without either setting, every visitor seems to come from the same address (Render's own), so the strictest
+// per-address limits are left off: they would lock out everybody at once.
+const IP_KNOWN = TRUST_PROXY || TRUST_CLOUDFLARE || !process.env.RENDER;
 const WITHDRAW_RATE_MAX = Number(process.env.WITHDRAW_RATE_MAX) || 6; // withdraw requests per player per minute
 
 /** The page is served from this same server, so CORS is off unless CORS_ORIGIN names other origins. */
@@ -246,11 +266,12 @@ function cleanChat(raw) {
  * Routes:
  *   GET  /api/login-challenge?publicKey=   -> { message, nonce }          (sign `message` with the wallet)
  *   POST /api/login { publicKey, message, signature(base64) } -> { playerId, address, sol, credits, rate }
- *   GET  /api/player-deposit-address?playerId= -> { address, balance, solBalance, rate, minDepositSol }
- *   GET  /api/player-balance?playerId=         -> { sol, credits }
+ *   GET  /api/player-deposit-address (X-Player-Id) -> { address, balance, solBalance, rate, minDepositSol }
+ *   GET  /api/player-balance (X-Player-Id)         -> { sol, credits }
  *   POST /api/check-deposit (X-Player-Id)      -> { sol, credits }  — looks for a pending deposit right now
  *   POST /api/withdraw { playerAddress, solAmount, playerId, idempotencyKey }
- * playerId may also be sent as an X-Player-Id header, which keeps it out of URLs and access logs.
+ * The playerId the page gets and sends back is a signed pass that lasts a day (sessionToken in solanaWallet.js). It goes in
+ * the X-Player-Id header or the body, never in the address, which ends up in logs.
  */
 async function handleApi(req, res) {
   applyCors(req, res);
@@ -334,7 +355,7 @@ async function handleApi(req, res) {
       const ip = clientIp(req), now = Date.now(), wait = (chatLast.get(ip) || 0) + CHAT_GAP_MS - now;
       if (wait > 0) { sendJson(res, 429, { error: 'You can send one message every 5 seconds.', retryMs: wait }); return; }
       chatLast.set(ip, now);
-      const message = { id: ++chatSeq, name: wallet.displayName(req.headers['x-player-id'], cleanName(body.name)), text, ts: now };
+      const message = { id: ++chatSeq, name: wallet.displayName(wallet.playerFromToken(req.headers['x-player-id']), cleanName(body.name)), text, ts: now };
       chatLog.push(message);
       if (chatLog.length > CHAT_KEEP) chatLog.shift();
       sendJson(res, 200, { message });
@@ -344,22 +365,24 @@ async function handleApi(req, res) {
 
     if (route === 'GET /api/login-challenge') {
       if (rateLimited('login', clientIp(req), 20, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
-      sendJson(res, 200, wallet.createLoginChallenge(url.searchParams.get('publicKey')));
+      const site = String(req.headers.host || '');
+      sendJson(res, 200, wallet.createLoginChallenge(url.searchParams.get('publicKey'), /^[A-Za-z0-9.:-]{1,100}$/.test(site) ? site : ''));
       return;
     }
 
     if (route === 'POST /api/login') {
       if (rateLimited('login', clientIp(req), 20, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
       const body = await readJson(req, 4096);
-      const r = wallet.completeLogin(body.publicKey, body.message, body.signature);
-      sendJson(res, 200, Object.assign({ playerId: r.playerId, address: r.address, rate: wallet.CREDITS_PER_SOL, limits: wallet.getPublicLimits(), paused: wallet.isPaused(), network: wallet.getNetwork() },
+      const r = wallet.completeLogin(body.publicKey, body.message, body.signature, () => !IP_KNOWN || !rateLimited('new-wallet', clientIp(req), 30, 3600000));
+      sendJson(res, 200, Object.assign({ playerId: r.token, // the page calls it playerId; it is a signed pass that runs out, never the id itself
+        address: r.address, rate: wallet.CREDITS_PER_SOL, limits: wallet.getPublicLimits(), paused: wallet.isPaused(), network: wallet.getNetwork() },
         balanceBody(wallet.getPlayerBalance(r.playerId))));
       return;
     }
 
     const body = req.method === 'POST' ? await readJson(req, 4096) : {};
-    const playerId = body.playerId || url.searchParams.get('playerId') || req.headers['x-player-id'];
-    if (!wallet.isKnownPlayer(playerId)) throw new wallet.WalletError('unknown_player', 'Unknown player — connect your wallet first', 401);
+    const playerId = wallet.playerFromToken(body.playerId || req.headers['x-player-id']); // never from the address: those end up in logs
+    if (!playerId) throw new wallet.WalletError('unknown_player', 'Unknown player — connect your wallet first', 401);
 
     if (route === 'GET /api/username') {
       if (rateLimited('read', playerId, 60, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
@@ -444,7 +467,7 @@ async function handleApi(req, res) {
     if (route === 'POST /api/check-deposit') {
       // Same answer as /api/player-balance, but first looks on the chain for this player's deposit instead
       // of waiting for the 30s poll. Costs RPC calls, so it is rate limited per player.
-      if (rateLimited('check', playerId, 20, 60000)) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
+      if (rateLimited('check', playerId, 20, 60000) || (IP_KNOWN && rateLimited('check-ip', clientIp(req), 60, 60000))) throw new wallet.WalletError('rate_limited', 'Too many requests', 429);
       const bal = await wallet.checkPlayerDepositNow(playerId);
       sendJson(res, 200, Object.assign(balanceBody(bal), { paused: wallet.isPaused() }));
       return;
@@ -635,6 +658,11 @@ function originAllowed(req) {
 }
 
 const httpServer = http.createServer((req, res) => {
+  // No other site may show this one in a frame, and browsers must take every answer as the type it says it is.
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
   if (!originAllowed(req)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); res.end('Forbidden'); return; }
   // Simple healthcheck endpoint — useful for Railway/Render/Fly health probes.
   if (req.url === '/health') {
@@ -749,7 +777,9 @@ attachWebSocketServer(httpServer, (conn, req) => {
   conn.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch (e) { return; }
-    handleMessage(connId, msg);
+    // Whatever a client sends, the worst it may do is lose its own connection.
+    try { handleMessage(connId, msg); }
+    catch (e) { console.error('[ws] message handler failed:', e); conn.close(1011, 'error'); }
   });
 
   conn.on('close', () => {
@@ -759,7 +789,7 @@ attachWebSocketServer(httpServer, (conn, req) => {
       // snake is already gone — cash-out or death queued this tick — leave the wallet
       // mapping for drainEvents() to settle.
       if (session.world.snakes.has(session.playerId)) {
-        session.world.removePlayer(session.playerId);
+        session.world.forfeit(session.playerId);
         if (walletByPlayer.has(session.playerId)) {
           wallet.logLedger('forfeit_disconnect', { walletId: walletByPlayer.get(session.playerId).walletId, snake: session.playerId });
           walletByPlayer.delete(session.playerId);
@@ -812,7 +842,11 @@ function handleMessage(connId, msg) {
           session.conn.send({ t: 'error', message: 'Every game map is full right now. Try again in a minute.' });
           return;
         }
-        walletId = msg.walletId;
+        walletId = wallet.playerFromToken(msg.walletId);
+        if (!walletId) {
+          session.conn.send({ t: 'error', message: 'Your sign-in has run out. Reconnect your wallet.' });
+          return;
+        }
         if (wallet.isBanned(walletId)) {
           session.conn.send({ t: 'error', message: 'This wallet is not allowed to play. You can still withdraw your balance.' });
           return;
@@ -828,13 +862,15 @@ function handleMessage(connId, msg) {
           session.conn.send({ t: 'error', message });
           return;
         }
-        walletByPlayer.set(playerId, { walletId, buyin });
+        const stake = { walletId, buyin, joining: true };
+        walletByPlayer.set(playerId, stake);
         wallet.logLedger('buyin', { walletId, snake: playerId, credits: buyin });
         world = acquireRealWorld() || realWorlds[0]; // a map with room was confirmed above
       }
 
       name = wallet.displayName(walletId, name); // a paying player with a username always plays under it
       world.addPlayer({ id: playerId, name, buyin, skinIndex });
+      if (walletId) { walletByPlayer.get(playerId).joining = false; wallet.saveStakes(); }
       session.world = world;
       session.playerId = playerId;
       session.joined = true;
@@ -850,7 +886,7 @@ function handleMessage(connId, msg) {
     }
     case 'input': {
       if (!session.playerId) return;
-      session.world.setInput(session.playerId, Number(msg.angle), !!msg.boosting);
+      session.world.setInput(session.playerId, toNumber(msg.angle), !!msg.boosting);
       break;
     }
     case 'cashout': {
@@ -866,7 +902,7 @@ function handleMessage(connId, msg) {
       break;
     }
     case 'ping': {
-      session.conn.send({ t: 'pong', ts: Number(msg.ts) || 0 }); // echo a number only, never arbitrary client data
+      session.conn.send({ t: 'pong', ts: toNumber(msg.ts) || 0 }); // echo a number only, never arbitrary client data
       break;
     }
     default:
@@ -883,8 +919,11 @@ function cleanName(raw) {
   return s || 'Player';
 }
 
+/** A number from a message, or NaN. Number() itself throws on an object like {"valueOf":1}, so only plain values reach it. */
+function toNumber(v) { return typeof v === 'number' || typeof v === 'string' ? Number(v) : NaN; }
+
 function clampNum(v, min, max, fallback) {
-  const n = Number(v);
+  const n = toNumber(v);
   if (!isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
 }
@@ -912,7 +951,7 @@ function drainEvents(world) {
           // Any cash-out can be posted to the #wins channel (the admin minimum decides which): give the player an id for exactly this one.
           if (wins.enabled()) evt.data.winId = rememberWin(walletId, evt.data.name, stake.buyin, r.netCredits);
         } catch (e) {
-          console.error('[wallet] FAILED to credit cash-out of ' + evt.data.amount + ' credits to ' + walletId + ':', e.message);
+          console.error('[wallet] FAILED to credit cash-out of ' + evt.data.amount + ' credits to ' + wallet.idTag(walletId) + ':', e.message);
         }
       } else if (evt.type === 'death') {
         wallet.logLedger('death', { walletId, snake: evt.targetId, buyin: evt.data.buyin });
@@ -976,8 +1015,10 @@ function broadcastSnapshot(world) {
   }
   world.lastSnapTick = world.tickCount;
 }
+let stopping = false; // set once the process is on its way out: nothing may move after the stakes are saved
 let lastTick = Date.now();
 setInterval(() => {
+  if (stopping) return;
   const now = Date.now();
   const dt = Math.min(0.1, (now - lastTick) / 1000);
   lastTick = now;
@@ -1003,8 +1044,10 @@ httpServer.listen(...(DEMO_MODE ? [PORT, '127.0.0.1'] : [PORT]), () => {
   if (TRUST_CLOUDFLARE && !ORIGIN_SECRET) {
     console.warn('[security] TRUST_CLOUDFLARE is on but ORIGIN_SECRET is not set: anyone who reaches this server directly can forge their address and dodge the per-address limits. Set ORIGIN_SECRET.');
   }
+  if (!IP_KNOWN) console.warn('[security] Neither TRUST_PROXY=1 nor TRUST_CLOUDFLARE=1 is set, so every visitor looks like the same address and shares one set of limits. Set the one that fits.');
   if (ORIGIN_SECRET) console.log('[security] ORIGIN_SECRET set: only requests carrying it (and /health) are served');
   wallet.setInPlayProvider(() => realValueInPlay());
+  wallet.setStakesProvider(openStakes);
   wallet.init();
   applyCashoutHold();
   if (practiceWorld.botCount > 0) {
@@ -1012,6 +1055,20 @@ httpServer.listen(...(DEMO_MODE ? [PORT, '127.0.0.1'] : [PORT]), () => {
   }
 });
 
-function shutdown() { for (const w of worlds) w.stop(); if (publicDemoWorld) publicDemoWorld.stop(); wallet.shutdown(); process.exit(0); }
+// Open stakes are saved every few seconds as well, so even a crash or a power cut gives players back what they had moments before.
+setInterval(() => { if (!stopping && walletByPlayer.size) trySaveStakes(); }, 3000).unref();
+function trySaveStakes() { try { wallet.saveStakes(); } catch (e) { console.error('[wallet] could not save the open stakes:', e.message); } }
+
+process.on('unhandledRejection', (e) => { console.error('[server] unhandled rejection:', e); });
+process.on('uncaughtException', (e) => {
+  console.error('[server] uncaught error, restarting:', e);
+  if (stopping) return;
+  stopping = true;
+  trySaveStakes();
+  wallet.sendAlert('server-crash', 'The server hit an unexpected error and is restarting. Open stakes go back to balances. (' + String(e && e.message).slice(0, 150) + ')', 0);
+  setTimeout(() => process.exit(1), 1500); // long enough for the alert to leave
+});
+
+function shutdown() { stopping = true; trySaveStakes(); for (const w of worlds) w.stop(); if (publicDemoWorld) publicDemoWorld.stop(); wallet.shutdown(); process.exit(0); }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

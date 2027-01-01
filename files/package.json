@@ -11,6 +11,7 @@
     "test:fee": "node -r ./tests/fake-preload.js tests/rake-test.js",
     "test:ws": "node tests/ws.test.js",
     "test:wallet": "node tests/e2e.js",
+    "test:security": "node tests/security.test.js",
     "test:demo": "node tests/demo.test.js",
     "test:hitbox": "node tests/hitbox.test.js",
     "test:soak": "node tests/soak.test.js",
