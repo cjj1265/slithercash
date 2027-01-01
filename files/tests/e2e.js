@@ -269,7 +269,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
 
   console.log('\n== game: buy-in cap, world separation, cash-out ==');
   const over = await wsOpen(pidA, 25); // cap is $20
-  check('buy-in above the $20 cap rejected with a clear message', /maximum buy-in/i.test(errOf(over) || '') && (errOf(over) || '').includes('$20'), over.msgs);
+  check('buy-in above the cap rejected with a clear message', /maximum buy-in/i.test(errOf(over) || '') && (errOf(over) || '').includes('◎0.200'), over.msgs);
   over.ws.close();
   check('rejected buy-in left balance alone', near((await balanceOf(pidA)).sol, 0.05));
   const unknown = await wsOpen('ff'.repeat(32), 5);
@@ -452,7 +452,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const set1 = await admin('POST', '/admin/api/settings', { changes: { maxBuyinCredits: 15, cashoutHoldSec: 0.5 } });
   check('admin can change settings', set1.status === 200 && set1.json.settings.maxBuyinCredits.value === 15, set1);
   const over15 = await wsOpen(pidA, 18);
-  check('a lowered buy-in limit applies at once', /maximum buy-in/i.test(errOf(over15) || '') && (errOf(over15) || '').includes('$15'), over15.msgs);
+  check('a lowered buy-in limit applies at once', /maximum buy-in/i.test(errOf(over15) || '') && (errOf(over15) || '').includes('◎0.150'), over15.msgs);
   over15.ws.close();
   const badHi = await admin('POST', '/admin/api/settings', { changes: { maxBuyinCredits: 9999 } });
   check('a value past its hard bound is refused', badHi.status === 400 && /between/.test(badHi.json.error), badHi);
@@ -683,7 +683,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
       check('a break-even cash-out can be posted, labelled as a cash-out', postedEven.status === 200 && winPosts.length === 2 && /verified cash-out/.test(textEven) && /\+[^0-9]{0,3}0\.000/.test(textEven), textEven.slice(0, 260));
       d2.ws.close();
       const { renderWinCard } = require('../winCard');
-      const lossPng = renderWinCard({ profit: -0.002, pct: -4, invested: 0.05, position: 0.048, name: 'Loser', sym: 'sol' });
+      const lossPng = renderWinCard({ profit: -0.002, pct: -4, invested: 0.05, position: 0.048, name: 'Loser' });
       check('a cash-out at a loss also draws (a 1100 x 640 PNG)', lossPng.readUInt32BE(16) === 1100 && lossPng.readUInt32BE(20) === 640 && lossPng[1] === 0x50);
     }
   }

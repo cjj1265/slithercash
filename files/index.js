@@ -428,10 +428,9 @@ async function handleApi(req, res) {
       const minSol = wallet.getSettings().winPostMinSol.value;
       if (profit < minSol * wallet.CREDITS_PER_SOL - 1e-9) throw new wallet.WalletError('too_small', 'Cash-outs with less than ' + minSol + ' SOL profit are not posted', 400);
       w.posted = true; // set first, so a double click cannot post twice
-      const real = wallet.getNetwork() === 'mainnet-beta';
-      const unit = real ? 1 / wallet.CREDITS_PER_SOL : 1; // SOL on mainnet, play money elsewhere
+      const unit = 1 / wallet.CREDITS_PER_SOL; // the card is in SOL
       try {
-        await wins.postWin({ profit: profit * unit, pct: w.buyin > 0 ? profit / w.buyin * 100 : 0, invested: w.buyin * unit, position: w.net * unit, name: w.name, sym: real ? 'sol' : '$' });
+        await wins.postWin({ profit: profit * unit, pct: w.buyin > 0 ? profit / w.buyin * 100 : 0, invested: w.buyin * unit, position: w.net * unit, name: w.name });
       } catch (e) {
         w.posted = false;
         console.error('[wins] could not post:', e.message);
@@ -678,9 +677,25 @@ const httpServer = http.createServer((req, res) => {
     });
     return;
   }
+  if (req.url === '/how-to-play.mp4') { sendClip(req, res); return; }
   res.writeHead(404);
   res.end('Not found.');
 });
+
+/** The clip in the how-to-play window. Safari only plays a video the server can send in parts, hence the Range header. */
+function sendClip(req, res) {
+  fs.readFile(path.join(__dirname, 'how-to-play.mp4'), (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found.'); return; }
+    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (!m || (!m[1] && !m[2])) { res.writeHead(200, Object.assign(headers, { 'Content-Length': data.length })); res.end(data); return; }
+    const start = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]));
+    const end = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1;
+    if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + data.length }); res.end(); return; }
+    res.writeHead(206, Object.assign(headers, { 'Content-Range': 'bytes ' + start + '-' + end + '/' + data.length, 'Content-Length': end - start + 1 }));
+    res.end(data.subarray(start, end + 1));
+  });
+}
 
 function countPlayers() {
   let n = 0;
