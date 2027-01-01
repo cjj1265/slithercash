@@ -65,7 +65,12 @@ let orbCounter = 0;
 function rand(a, b) { return a + Math.random() * (b - a); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function dist2(x1, y1, x2, y2) { const dx = x1 - x2, dy = y1 - y2; return dx * dx + dy * dy; }
-function normAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+/** Any angle brought into -PI..PI. In one step, never a loop: a player can send 1e300, and subtracting 2*PI from that would never end. */
+function normAngle(a) {
+  if (a >= -Math.PI && a <= Math.PI) return a;
+  a %= Math.PI * 2;
+  return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a;
+}
 function toDollars(length) { return length / CFG.LEN_PER_DOLLAR; }
 function startLenForBuyin(buyin) {
   const b = clamp(buyin, CFG.MIN_BUYIN, CFG.MAX_BUYIN);
@@ -223,6 +228,12 @@ class GameWorld {
     return s;
   }
 
+  /** A player who drops out mid-game: the snake ends where it is and its whole worth goes back on the map, like any other death. */
+  forfeit(id) {
+    const s = this.snakes.get(id);
+    if (s && s.alive) this._kill(s, null);
+  }
+
   removePlayer(id) {
     this.snakes.delete(id);
   }
@@ -230,7 +241,7 @@ class GameWorld {
   setInput(id, angle, boosting) {
     const s = this.snakes.get(id);
     if (!s || !s.alive) return;
-    if (typeof angle === 'number' && isFinite(angle)) s.targetAngle = angle;
+    if (typeof angle === 'number' && isFinite(angle)) s.targetAngle = normAngle(angle);
     s.boosting = !!boosting;
     if (s.boosting && this._isProtected(s)) s.protectedUntil = 0; // boosting gives up the protection
   }

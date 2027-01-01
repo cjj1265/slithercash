@@ -178,7 +178,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const wrongSig = await http_('POST', '/api/login', { publicKey: A.publicKey.toBase58(), message: badCh.json.message, signature: signMessage(Keypair.generate(), badCh.json.message) });
   check('login with someone else\'s signature -> 401', wrongSig.status === 401);
   const LA = await login(A);
-  check('login ok, returns limits', LA.res.status === 200 && /^[a-f0-9]{64}$/.test(LA.res.json.playerId) && LA.res.json.limits.maxWithdrawSol === 0.04 && LA.res.json.limits.maxBuyin === 20, LA.res.json);
+  check('login ok, returns limits', LA.res.status === 200 && /^[a-f0-9]{64}\.[a-z0-9]+\.[a-f0-9]{64}$/.test(LA.res.json.playerId) && LA.res.json.limits.maxWithdrawSol === 0.04 && LA.res.json.limits.maxBuyin === 20, LA.res.json);
   check('replayed challenge rejected', (await http_('POST', '/api/login', { publicKey: A.publicKey.toBase58(), message: LA.ch.message, signature: LA.signature })).status === 401);
   const pidA = LA.res.json.playerId;
   const HA = { 'X-Player-Id': pidA };
@@ -190,7 +190,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   check('admin API with wrong token -> 401', (await admin('GET', '/admin/api/status', null, 'x'.repeat(40))).status === 401);
   const st0 = await admin('GET', '/admin/api/status');
   check('admin status ok', st0.status === 200 && st0.json.pause.paused === false && st0.json.solvency.ok === true && st0.json.gameWallet.address === game.publicKey.toBase58(), st0.json.error || st0.json.solvency);
-  check('admin status has no bearer ids', !JSON.stringify(st0.json).includes(pidA));
+  check('admin status has no bearer ids', !JSON.stringify(st0.json).includes(pidA.slice(0, 64)));
   const S0 = st0.json.solvency.surplusSol;
   console.log('  baseline surplus (the house\'s own capital): ' + S0 + ' SOL');
   const noOwner = await admin('POST', '/admin/api/withdraw-earnings', { solAmount: 0.01, idempotencyKey: 'e2e-earn-nowner1' });
@@ -385,11 +385,8 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const addrB = (await http_('GET', '/api/player-deposit-address', null, HB)).json.address;
   check('second player funded (0.1 SOL)', !!(await depositAndWait(B, pidB, addrB, 0.1, 0.1)));
   const bw1 = await http_('POST', '/api/withdraw', { playerAddress: B.publicKey.toBase58(), solAmount: 0.04, playerId: pidB, idempotencyKey: 'e2e-bkey-0001' });
-  check('player B withdraws 0.04 (everyone together now at 0.10 of the 0.12 cap)', bw1.status === 200, bw1);
-  const bw2 = await http_('POST', '/api/withdraw', { playerAddress: B.publicKey.toBase58(), solAmount: 0.03, playerId: pidB, idempotencyKey: 'e2e-bkey-0002' });
-  check('global daily cap refuses further withdrawals -> 503', bw2.status === 503 && bw2.json.code === 'over_limit', bw2);
-  check('global cap sent an alert', await alertSeen('Global daily withdrawal cap'), alerts);
-  check('refused withdrawal left B\'s balance alone', near((await balanceOf(pidB)).sol, 0.06));
+  check('player B withdraws 0.04', bw1.status === 200, bw1);
+  check('B keeps the rest', near((await balanceOf(pidB)).sol, 0.06));
 
   console.log('\n== pause switch ==');
   const stake = await wsOpen(pidA, 5);
@@ -427,7 +424,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const lst = (await admin('GET', '/admin/api/status')).json;
   const lrow = (lst.live || []).find((p) => p.snakeId === live1.id);
   check('live list shows the player with stake and wallet', lrow && near(lrow.stakeSol, 0.05, 1e-6) && lrow.owner === A.publicKey.toBase58(), lst.live);
-  check('live list carries no bearer ids', !JSON.stringify(lst.live).includes(pidA));
+  check('live list carries no bearer ids', !JSON.stringify(lst).includes(pidA.slice(0, 64)));
   const gotCashout = new Promise((resolve) => { live1.ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.t === 'cashout_result') resolve(m); }); setTimeout(() => resolve(null), 4000); });
   const kk = await admin('POST', '/admin/api/kick', { snakeId: live1.id });
   const kmsg = await gotCashout;
@@ -550,7 +547,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   for (const f of [DATA, DATA + '.ledger.jsonl']) fs.rmSync(f, { force: true });
   await startServer(game, DATA, LIMIT_ENV);
   const LA2 = await login(A);
-  check('same playerId after a wipe, balance starts at zero', LA2.res.json.playerId === pidA && near((await balanceOf(pidA)).sol, 0));
+  check('same playerId after a wipe, balance starts at zero', LA2.res.json.playerId.slice(0, 64) === pidA.slice(0, 64) && near((await balanceOf(pidA)).sol, 0));
   await transfer(A, addrA, 0.03 * LAMPORTS_PER_SOL);
   await waitFor(async () => (await balanceOf(pidA)).sol > 0, 90000, 'post-wipe deposit');
   await sleep(9000);
@@ -563,7 +560,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const DATA2 = path.join(SP, 'e2e-wallet-data2.json');
   for (const f of [DATA2, DATA2 + '.ledger.jsonl']) fs.rmSync(f, { force: true });
   await startServer(poor, DATA2, { INSOLVENCY_TOLERANCE_SOL: '1000' });
-  const pid2 = (await login(A)).res.json.playerId;
+  const token2 = (await login(A)).res.json.playerId, pid2 = token2.slice(0, 64); // the id is the first part of the pass
   await stopServer();
   const store = JSON.parse(fs.readFileSync(DATA2, 'utf8'));
   store.players[pid2].lamports = 50000000;
@@ -572,9 +569,9 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   store.withdrawals[pid2 + ':orphan-pending'] = { playerId: pid2, key: 'orphan-pending', to: A.publicKey.toBase58(), lamports: 7000000, status: 'pending', signature: null, lastValidBlockHeight: null, error: null, createdAt: Date.now() };
   fs.writeFileSync(DATA2, JSON.stringify(store));
   await startServer(poor, DATA2, { INSOLVENCY_TOLERANCE_SOL: '1000' });
-  const H2 = { 'X-Player-Id': pid2 };
+  const H2 = { 'X-Player-Id': token2 };
   check('orphaned withdrawals refunded on startup', !!(await waitFor(async () => near((await http_('GET', '/api/player-balance', null, H2)).json.sol, 0.067), 60000, 'orphan refunds')));
-  const poorW = await http_('POST', '/api/withdraw', { playerAddress: A.publicKey.toBase58(), solAmount: 0.02, playerId: pid2, idempotencyKey: 'e2e-poor-house1' });
+  const poorW = await http_('POST', '/api/withdraw', { playerAddress: A.publicKey.toBase58(), solAmount: 0.02, playerId: token2, idempotencyKey: 'e2e-poor-house1' });
   check('house cannot pay -> refunded (502)', poorW.status === 502 && poorW.json.status === 'refunded', poorW);
   check('refund restored the full balance', near((await http_('GET', '/api/player-balance', null, H2)).json.sol, 0.067));
   check('admin API is off without ADMIN_TOKEN (404)', (await http_('GET', '/admin/api/status')).status === 404 && (await fetch(BASE + '/admin')).status === 404);
@@ -586,7 +583,7 @@ const errOf = (state) => (state.msgs.find((m) => m.t === 'error') || {}).message
   const paused = await waitFor(async () => (await http_('GET', '/api/player-balance', null, H2)).json.paused === true, 40000, 'auto-pause');
   check('server pauses itself when the game wallet cannot cover what it owes', !!paused);
   check('insolvency alert sent', await alertSeen('INSOLVENT'), alerts);
-  const apw = await http_('POST', '/api/withdraw', { playerAddress: A.publicKey.toBase58(), solAmount: 0.02, playerId: pid2, idempotencyKey: 'e2e-after-pause1' });
+  const apw = await http_('POST', '/api/withdraw', { playerAddress: A.publicKey.toBase58(), solAmount: 0.02, playerId: token2, idempotencyKey: 'e2e-after-pause1' });
   check('withdrawals refused after the auto-pause', apw.status === 503, apw);
   const stp = JSON.parse(fs.readFileSync(DATA2, 'utf8'));
   check('auto-pause reason recorded and persisted', stp.paused && /Auto-pause/.test(stp.paused.reason) && stp.paused.by === 'auto', stp.paused);

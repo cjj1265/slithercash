@@ -45,7 +45,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const {
-  Connection, Keypair, PublicKey, SystemProgram, Transaction, SendTransactionError, LAMPORTS_PER_SOL,
+  Connection, Keypair, PublicKey, SystemProgram, Transaction, LAMPORTS_PER_SOL,
 } = require('@solana/web3.js');
 
 const RPC_URL = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
@@ -104,7 +104,10 @@ const OWNER_ADDRESS = (() => {
 })();
 // After taking earnings the game wallet must still hold this much more than it owes players.
 const EARNINGS_RESERVE_LAMPORTS = Math.round(envNum('EARNINGS_RESERVE_SOL', 0.005) * LAMPORTS_PER_SOL);
-const MAX_CHALLENGES = 5000;
+const MAX_CHALLENGES = 20000;
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;  // how long a sign-in lasts
+const EXPIRY_MARGIN_BLOCKS = 20;             // waited past a transaction's last valid block before calling it dead
+const HARD_DAILY_MULTIPLE = 5;               // all withdrawals together, players' own deposits included, stop at this many times the daily cap
 
 class WalletError extends Error {
   constructor(code, message, status) {
@@ -122,10 +125,11 @@ let game = null;          // Keypair of the game wallet
 let masterKey = null;     // Buffer used to derive deposit keypairs and playerIds
 let pollTimer = null;
 let polling = false;
+let pollDue = false;      // a full poll found the lock taken: it goes next, ahead of any more single checks
 
 // Persisted. players[playerId] = { owner, address, lamports, lastSig, needsSweep, createdAt }
 // withdrawals[`${playerId}:${idempotencyKey}`] = { ..., status: pending|sending|completed|refunded }
-let store = { version: 1, players: {}, processedSignatures: [], withdrawals: {}, paused: null, feesLamports: 0, rakeLamports: 0, earningsTakenLamports: 0, settings: {}, banned: {}, skinSalesLamports: 0, referrals: {}, referralHalf: true, earnedCounted: true };
+let store = { version: 1, players: {}, processedSignatures: [], withdrawals: {}, paused: null, feesLamports: 0, rakeLamports: 0, earningsTakenLamports: 0, settings: {}, banned: {}, skinSalesLamports: 0, referrals: {}, referralHalf: true, earnedCounted: true, ownCounted: true, stakes: [] };
 let earningsBusy = false;               // one earnings withdrawal at a time
 const GENESIS_NETWORKS = {
   'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG': 'devnet',
@@ -135,6 +139,7 @@ const GENESIS_NETWORKS = {
 let network = null;                     // 'devnet' | 'mainnet-beta' | 'testnet' | 'unknown', once verified
 let shuttingDown = false;
 let inPlayProvider = () => 0;           // () => credits currently in play in the real-money world (set by index.js)
+let stakesProvider = () => [];          // () => [{ playerId, credits }]: what every open game is worth right now (set by index.js)
 let lastSolvency = null;
 let solvencyFailures = 0;
 let rpcFailures = 0;
@@ -166,11 +171,46 @@ function loadStore() {
     referrals: parsed.referrals || {},
     referralHalf: true,
     earnedCounted: true,
+    ownCounted: true,
+    stakes: [],
   };
   if (!parsed.earnedCounted) countEarningsFromLedger();
   if (!parsed.referralHalf) for (const r of Object.values(store.referrals)) if (r.sharePercent === 25) r.sharePercent = 50;
   for (const sig of store.processedSignatures) processed.add(sig);
   applyStoredSettings();
+  if (!parsed.ownCounted) countOwnDepositsFromLedger();
+  returnStakes(parsed.stakes);
+}
+
+/**
+ * Games that were still open when the server last stopped. They cannot be carried on, so each snake's worth goes back to
+ * its player's balance. `stakes` was written in the same file write as the balances, so nothing is ever in both.
+ */
+function returnStakes(stakes) {
+  if (!Array.isArray(stakes) || !stakes.length) return;
+  const back = [];
+  for (const s of stakes) {
+    const p = store.players[s.playerId];
+    if (!p || !Number.isSafeInteger(s.lamports) || s.lamports <= 0) continue;
+    p.lamports += s.lamports;
+    back.push(s);
+  }
+  save(); // on disk without the stakes before anything else happens, so a second restart cannot return them again
+  for (const s of back) ledger('stake_returned', { playerId: s.playerId, lamports: s.lamports, sol: lamportsToSol(s.lamports) });
+}
+
+/* How much of each player's own deposits they have not taken out yet (see withdraw). The first start with it reads the log. */
+function countOwnDepositsFromLedger() {
+  let lines = [];
+  try { lines = fs.readFileSync(LEDGER_FILE, 'utf8').split('\n'); } catch (e) { return; }
+  for (const line of lines) {
+    let e;
+    try { e = JSON.parse(line); } catch (x) { continue; }
+    const p = e && store.players[e.playerId];
+    if (!p || !(e.lamports > 0)) continue;
+    if (e.type === 'deposit') p.ownLamports = (p.ownLamports || 0) + e.lamports;
+    else if (e.type === 'withdraw_ok') p.ownLamports = Math.max(0, (p.ownLamports || 0) - e.lamports);
+  }
 }
 
 /* The top earners list is all time, so the first start with it adds up the cash-outs already in the log. */
@@ -188,13 +228,26 @@ function countEarningsFromLedger() {
 
 function save() {
   store.processedSignatures = Array.from(processed);
+  // Open games go to disk with the balances every time, so the file always adds up (see returnStakes).
+  store.stakes = stakesProvider().map((s) => ({ playerId: s.playerId, lamports: Math.floor(s.credits / CREDITS_PER_SOL * LAMPORTS_PER_SOL) }));
   const tmp = DATA_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(store));
   fs.renameSync(tmp, DATA_FILE); // atomic swap, so a crash never leaves a half-written file
 }
 
+/** Save the open games' current worth. Called when one starts, every few seconds while any is open, and on the way out. */
+function saveStakes() { if (enabled) save(); }
+
+/** A stand-in for a player id that is safe to write down: the same player always gets the same one, and it opens nothing. */
+function idTag(id) { return 'p_' + crypto.createHash('sha256').update(String(id)).digest('hex').slice(0, 16); }
+function hideIds(entry) {
+  const out = Object.assign({}, entry);
+  for (const k of ['playerId', 'walletId']) if (typeof out[k] === 'string' && !out[k].startsWith('p_')) out[k] = idTag(out[k]);
+  return out;
+}
+
 function ledger(type, fields) {
-  const line = JSON.stringify(Object.assign({ ts: new Date().toISOString(), type }, fields));
+  const line = JSON.stringify(hideIds(Object.assign({ ts: new Date().toISOString(), type }, fields)));
   console.log('[ledger] ' + line);
   try { fs.appendFileSync(LEDGER_FILE, line + '\n'); }
   catch (e) { console.error('[wallet] could not append to ledger file:', e.message); }
@@ -438,6 +491,22 @@ function requirePlayer(playerId) {
   return p;
 }
 
+/**
+ * What a signed-in page holds: the player, when the sign-in runs out, and a signature over both that only this server can
+ * make. The player id alone opens nothing, a token found later is useless, and a restart does not sign anyone out.
+ */
+function sessionToken(playerId) {
+  const body = playerId + '.' + (Date.now() + SESSION_TTL_MS).toString(36);
+  return body + '.' + hmac('session', body).toString('hex');
+}
+/** The player a session token belongs to, or null if it is made up, changed or out of date. */
+function playerFromToken(token) {
+  if (!enabled || typeof token !== 'string') return null;
+  const m = /^(([a-f0-9]{64})\.([a-z0-9]{1,12}))\.([a-f0-9]{64})$/.exec(token);
+  if (!m || !crypto.timingSafeEqual(Buffer.from(m[4], 'hex'), hmac('session', m[1]))) return null;
+  return parseInt(m[3], 36) > Date.now() && store.players[m[2]] ? m[2] : null;
+}
+
 function hmac(label, value) {
   return crypto.createHmac('sha256', masterKey).update(label + ':' + value).digest();
 }
@@ -471,7 +540,7 @@ function base58(bytes) {
 
 /* ============================== login (proof of wallet ownership) ============================== */
 
-function createLoginChallenge(publicKeyBase58) {
+function createLoginChallenge(publicKeyBase58, site) {
   requireEnabled();
   let pk;
   try { pk = new PublicKey(String(publicKeyBase58)).toBase58(); }
@@ -480,11 +549,12 @@ function createLoginChallenge(publicKeyBase58) {
   const now = Date.now();
   if (challenges.size >= MAX_CHALLENGES) {
     for (const [nonce, c] of challenges) if (c.expires < now) challenges.delete(nonce);
-    if (challenges.size >= MAX_CHALLENGES) throw new WalletError('busy', 'Too many pending logins, try again shortly', 429);
+    // Still full: the oldest goes, so that a flood of unfinished sign-ins cannot shut everybody else out.
+    if (challenges.size >= MAX_CHALLENGES) challenges.delete(challenges.keys().next().value);
   }
   const nonce = crypto.randomBytes(16).toString('hex');
   // This is what the wallet shows when asking the player to sign, so it must say the truth about the network.
-  const message = 'SnakePay login (' + (network === 'mainnet-beta' ? 'mainnet' : (network || 'devnet')) + ')\nWallet: ' + pk + '\nNonce: ' + nonce + '\nIssued: ' + new Date(now).toISOString();
+  const message = 'SnakePay login (' + (network === 'mainnet-beta' ? 'mainnet' : (network || 'devnet')) + ')\n' + (site ? 'Only sign this on ' + site + '\n' : '') + 'Wallet: ' + pk + '\nNonce: ' + nonce + '\nIssued: ' + new Date(now).toISOString();
   challenges.set(nonce, { publicKey: pk, message, expires: now + CHALLENGE_TTL_MS });
   return { message, nonce };
 }
@@ -492,7 +562,8 @@ function createLoginChallenge(publicKeyBase58) {
 // ed25519 public key (32 raw bytes) wrapped in the fixed SPKI header Node expects.
 const SPKI_ED25519_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
-function completeLogin(publicKeyBase58, message, signatureBase64) {
+/** `mayRegister` (optional) is asked before a wallet never seen before gets a record. */
+function completeLogin(publicKeyBase58, message, signatureBase64, mayRegister) {
   requireEnabled();
   const badLogin = () => new WalletError('bad_signature', 'Wallet signature could not be verified', 401);
   if (typeof message !== 'string' || typeof signatureBase64 !== 'string') throw badLogin();
@@ -518,8 +589,9 @@ function completeLogin(publicKeyBase58, message, signatureBase64) {
 
   const owner = pk.toBase58();
   const playerId = playerIdForWallet(owner);
+  if (!store.players[playerId] && mayRegister && !mayRegister()) throw new WalletError('rate_limited', 'Too many new wallets from your connection. Try again later.', 429);
   ensurePlayer(playerId, owner);
-  return { playerId, owner, address: store.players[playerId].address };
+  return { playerId, token: sessionToken(playerId), owner, address: store.players[playerId].address };
 }
 
 function ensurePlayer(playerId, owner) {
@@ -615,6 +687,13 @@ function payReferral(player, feeLamports) {
 const USERNAME_RE = /^[A-Za-z0-9_]{3,15}$/;
 const USERNAME_WAIT_MS = 24 * 60 * 60 * 1000;
 const RESERVED_NAMES = ['admin', 'administrator', 'mod', 'moderator', 'snakepay', 'player', 'support', 'system'];
+// Names that would pass for the people running the site, however they are spelled: "Adm1n", "SnakePay_Support", a Cyrillic "А".
+const OFFICIAL_WORDS = ['admin', 'moderator', 'snakepay', 'support', 'staff', 'official', 'helpdesk'];
+const LOOKALIKES = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i', '|': 'i', l: 'i',
+  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', к: 'k', м: 'm', т: 't', н: 'n', і: 'i', ѕ: 's', ԁ: 'd', α: 'a', ο: 'o', ι: 'i', ε: 'e', ρ: 'p', κ: 'k' };
+const plainLetters = (s) => Array.from(String(s).normalize('NFKD').toLowerCase()).map((c) => LOOKALIKES[c] || c).join('').replace(/[^a-z]/g, '');
+const OFFICIAL_PLAIN = OFFICIAL_WORDS.map(plainLetters);
+function looksOfficial(name) { const n = plainLetters(name); return n === 'mod' || n === 'system' || OFFICIAL_PLAIN.some((w) => n.includes(w)); }
 const nameTaken = (name, except) => { const n = name.toLowerCase(); return Object.values(store.players).some((p) => p !== except && p.username && p.username.toLowerCase() === n); };
 
 function getUsername(playerId) {
@@ -629,7 +708,7 @@ function setUsername(playerId, input) {
   if (!USERNAME_RE.test(name)) throw new WalletError('bad_username', 'Use 3 to 15 letters, numbers or _', 400);
   if (name === p.username) return getUsername(playerId);
   if (p.username && Date.now() - p.usernameAt < USERNAME_WAIT_MS) throw new WalletError('username_wait', 'You can change your username once a day', 429);
-  if (RESERVED_NAMES.includes(name.toLowerCase()) || nameTaken(name, p)) throw new WalletError('username_taken', 'That username is taken', 409);
+  if (RESERVED_NAMES.includes(name.toLowerCase()) || looksOfficial(name) || nameTaken(name, p)) throw new WalletError('username_taken', 'That username is taken', 409);
   ledger('username_set', { owner: p.owner, from: p.username || null, to: name });
   p.username = name;
   p.usernameAt = Date.now();
@@ -639,10 +718,10 @@ function setUsername(playerId, input) {
 
 /** The name to show for someone: their username if they have one, else what they typed, unless that is someone else's username. */
 function displayName(playerId, typed) {
-  if (!enabled) return typed;
+  if (!enabled) return looksOfficial(typed) ? 'Player' : typed;
   const p = isKnownPlayer(playerId) ? store.players[playerId] : null;
   if (p && p.username) return p.username;
-  return nameTaken(typed, p) ? 'Player' : typed;
+  return nameTaken(typed, p) || looksOfficial(typed) ? 'Player' : typed;
 }
 
 /** The ten wallets that have won the most from cash-outs, all time. */
@@ -743,6 +822,7 @@ function formatCredits(credits) {
 }
 
 function setInPlayProvider(fn) { inPlayProvider = fn; }
+function setStakesProvider(fn) { stakesProvider = fn; }
 
 /**
  * Can the game wallet cover everything it owes?
@@ -785,6 +865,9 @@ async function computeSolvency() {
   };
 }
 
+/** What the house could take without touching players' money. The network fees added back above are really gone, so they come off again here. */
+const spareLamports = (s) => s.surplusLamports - s.feesLamports;
+
 /** Runs every poll. Two failures in a row pause the site, which filters out a single in-flight-withdrawal blip. */
 async function checkSolvency() {
   const s = await computeSolvency();
@@ -815,7 +898,7 @@ async function getAdminStatus() {
     .map((r) => ({ kind: r.kind || 'player', to: r.to, sol: lamportsToSol(r.lamports), status: r.status, signature: r.signature, ageSec: Math.round((Date.now() - r.createdAt) / 1000) }));
 
   const entries = readLedgerEntries();
-  const recent = entries.slice(-60).reverse();
+  const recent = entries.slice(-60).reverse().map(hideIds); // lines from before ids were hidden still hold them
   const audit = entries.filter((e) => e.type === 'admin_action').slice(-100).reverse();
   const activity = dailyStats(entries, 14);
 
@@ -849,7 +932,7 @@ async function getAdminStatus() {
       takenSol: lamportsToSol(store.earningsTakenLamports),
       availableSol: lamportsToSol(store.rakeLamports - store.earningsTakenLamports),
       // what could be taken this minute: the lesser of the fees available and the wallet's room above what it owes
-      maxNowSol: lamportsToSol(Math.max(0, Math.min(store.rakeLamports - store.earningsTakenLamports, solvency.surplusLamports - EARNINGS_RESERVE_LAMPORTS))),
+      maxNowSol: lamportsToSol(Math.max(0, Math.min(store.rakeLamports - store.earningsTakenLamports, spareLamports(solvency) - EARNINGS_RESERVE_LAMPORTS))),
       reserveSol: lamportsToSol(EARNINGS_RESERVE_LAMPORTS),
       ownerAddress: OWNER_ADDRESS,
       rakePercent: RAKE_PERCENT,
@@ -900,7 +983,11 @@ function completeWithdrawal(rec) {
 function refundWithdrawal(rec, reason) {
   if (rec.status !== 'pending' && rec.status !== 'sending') return;
   if (rec.kind === 'earnings') store.earningsTakenLamports -= rec.lamports; // the earnings are available again
-  else store.players[rec.playerId].lamports += rec.lamports;
+  else {
+    const p = store.players[rec.playerId];
+    p.lamports += rec.lamports;
+    p.ownLamports = (p.ownLamports || 0) + (rec.own || 0);
+  }
   rec.status = 'refunded';
   rec.error = String(reason).slice(0, 200);
   rec.updatedAt = Date.now();
@@ -913,18 +1000,21 @@ function refundWithdrawal(rec, reason) {
  * Decide what really happened to a signed withdrawal by asking the chain.
  * Only refunds once the transaction is known to have failed, or its blockhash
  * has expired so it can never land — otherwise the player could be paid twice.
+ * The block height is read FIRST: looked up the other way round, a payment landing between the two
+ * questions would be "not found" and "expired" at once, and be refunded as well as paid.
  */
 async function settleWithdrawal(rec) {
   try {
+    const height = await connection.getBlockHeight('finalized');
     const res = await connection.getSignatureStatuses([rec.signature], { searchTransactionHistory: true });
     const st = res.value[0];
     if (st) {
-      if (st.err) { refundWithdrawal(rec, 'Transaction failed on-chain'); return; }
-      if (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized') { completeWithdrawal(rec); return; }
-      return; // seen but not confirmed yet
+      if (st.confirmationStatus !== 'confirmed' && st.confirmationStatus !== 'finalized') return; // seen but not confirmed yet
+      if (st.err) refundWithdrawal(rec, 'Transaction failed on-chain');
+      else completeWithdrawal(rec);
+      return;
     }
-    const height = await connection.getBlockHeight('confirmed');
-    if (height > rec.lastValidBlockHeight) refundWithdrawal(rec, 'Transaction expired before landing');
+    if (height > rec.lastValidBlockHeight + EXPIRY_MARGIN_BLOCKS) refundWithdrawal(rec, 'Transaction expired before landing');
   } catch (e) {
     console.error('[wallet] could not settle withdrawal ' + rec.signature + ':', e.message);
   }
@@ -956,8 +1046,10 @@ async function sendWithdrawal(rec) {
   try {
     await connection.sendRawTransaction(tx.serialize(), { preflightCommitment: 'confirmed' });
   } catch (e) {
-    if (e instanceof SendTransactionError) { refundWithdrawal(rec, 'Transaction rejected: ' + e.message); return; } // failed simulation, never broadcast
-    await settleWithdrawal(rec); // timeout or similar — it may or may not have gone out
+    // Not even a clear "rejected" proves it never went out: a provider that retries for us answers "already processed"
+    // for a payment that went through. So every failure here is settled by asking the chain, now and on each later poll.
+    console.error('[wallet] sending withdrawal ' + rec.signature + ' failed:', e.message);
+    await settleWithdrawal(rec);
     return;
   }
 
@@ -1014,14 +1106,19 @@ async function withdraw(playerAddress, solAmount, opts) {
   if ((out.byPlayer[playerId] || 0) + lamports > LIMITS.maxPlayerDailyLamports) {
     throw new WalletError('over_limit', 'Daily withdrawal limit reached (' + lamportsToSol(LIMITS.maxPlayerDailyLamports) + ' SOL per 24 hours). Try again later.', 403);
   }
-  if (out.total + lamports > LIMITS.maxGlobalDailyLamports) {
+  // The cap for everyone together is there to bound what a bug or a thief could take. Someone taking their own deposit back
+  // is neither, and must not use it up for everybody else, so only what goes beyond their own deposits counts towards it.
+  // A higher ceiling still covers every withdrawal.
+  const own = Math.min(lamports, player.ownLamports || 0);
+  if (out.won + (lamports - own) > LIMITS.maxGlobalDailyLamports || out.total + lamports > LIMITS.maxGlobalDailyLamports * HARD_DAILY_MULTIPLE) {
     sendAlert('global-daily-cap', 'Global daily withdrawal cap (' + lamportsToSol(LIMITS.maxGlobalDailyLamports) + ' SOL) reached — withdrawals are being refused until it rolls over');
     throw new WalletError('over_limit', 'Withdrawals are at their daily limit. Please try again later.', 503);
   }
 
   player.lamports -= lamports;
+  player.ownLamports = (player.ownLamports || 0) - own;
   const rec = store.withdrawals[wkey] = {
-    playerId, key: idempotencyKey, to, lamports,
+    playerId, key: idempotencyKey, to, lamports, own,
     status: 'pending', signature: null, lastValidBlockHeight: null, error: null, createdAt: Date.now(),
   };
   save();
@@ -1074,8 +1171,8 @@ async function withdrawEarnings(solAmount, idempotencyKey) {
     }
     const s = await computeSolvency();
     if (!s.ok) throw new WalletError('insolvent', 'The game wallet is short of what it owes players. Earnings cannot be taken.', 409);
-    if (s.surplusLamports - lamports < EARNINGS_RESERVE_LAMPORTS) {
-      const room = Math.max(0, s.surplusLamports - EARNINGS_RESERVE_LAMPORTS);
+    if (spareLamports(s) - lamports < EARNINGS_RESERVE_LAMPORTS) {
+      const room = Math.max(0, spareLamports(s) - EARNINGS_RESERVE_LAMPORTS);
       throw new WalletError('over_surplus', 'That would leave the game wallet too close to what it owes players. At most ' + lamportsToSol(room) + ' SOL can be taken right now.', 400);
     }
     // The RPC calls above took time: re-check anything that could have changed meanwhile.
@@ -1100,16 +1197,17 @@ async function withdrawEarnings(solAmount, idempotencyKey) {
   }
 }
 
-/** Lamports sent (or being sent) since `since`: refunded withdrawals don't count. */
+/** Lamports sent (or being sent) since `since`: refunded withdrawals don't count. `won` leaves out players' own deposits. */
 function withdrawnSince(since) {
   const byPlayer = {};
-  let total = 0;
+  let total = 0, won = 0;
   for (const rec of Object.values(store.withdrawals)) {
     if (rec.createdAt < since || rec.status === 'refunded' || rec.kind === 'earnings') continue; // the daily caps are about players' money
     byPlayer[rec.playerId] = (byPlayer[rec.playerId] || 0) + rec.lamports;
     total += rec.lamports;
+    won += rec.lamports - (rec.own || 0);
   }
-  return { byPlayer, total };
+  return { byPlayer, total, won };
 }
 
 /** Settle withdrawals left half-done by a crash or a slow confirmation. */
@@ -1206,6 +1304,7 @@ async function scanPlayerDeposits(playerId) {
 
     if (lamports >= MIN_DEPOSIT_LAMPORTS) {
       player.lamports += lamports;
+      player.ownLamports = (player.ownLamports || 0) + lamports;
       player.needsSweep = true;
       save(); // balance and processed-signature set go to disk together
       ledger('deposit', {
@@ -1228,7 +1327,7 @@ async function scanPlayerDeposits(playerId) {
  */
 async function checkPlayerDepositNow(playerId) {
   const player = requirePlayer(playerId);
-  if (polling) return balanceOf(player);
+  if (polling || pollDue) return balanceOf(player);
   polling = true;
   try {
     const info = await connection.getAccountInfo(new PublicKey(player.address), 'finalized');
@@ -1241,12 +1340,15 @@ async function checkPlayerDepositNow(playerId) {
   } finally {
     polling = false;
   }
+  if (pollDue) pollDeposits();
   return balanceOf(player);
 }
 
 async function pollDeposits() {
-  if (!enabled || polling) return;
+  if (!enabled) return;
+  if (polling) { pollDue = true; return; }
   polling = true;
+  pollDue = false;
   try {
     await reconcileWithdrawals();
 
@@ -1384,6 +1486,10 @@ module.exports = {
   MIN_WITHDRAW_SOL: lamportsToSol(MIN_WITHDRAW_LAMPORTS),
   createLoginChallenge,
   completeLogin,
+  playerFromToken,
+  idTag,
+  setStakesProvider,
+  saveStakes,
   isKnownPlayer,
   getPlayerDepositAddress,
   getPlayerBalance,

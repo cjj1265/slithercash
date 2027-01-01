@@ -29,6 +29,7 @@ const WS_MAGIC = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const DEFAULTS = {
   maxPayload: 4096,            // bytes in one message. Real game messages are well under 200.
   maxMessagesPerSec: 60,       // a real client sends ~20 steering updates a second
+  maxControlPerSec: 30,        // pings, pongs and closes. A browser answers one ping every 20 seconds
   maxWriteBuffer: 1024 * 1024, // bytes queued for a client that is not reading
   pingIntervalMs: 20000,
   idleTimeoutMs: 50000,        // no frame (not even a pong) for this long -> dropped
@@ -88,6 +89,7 @@ class WSConnection extends EventEmitter {
     this._closeEmitted = false;
     this._windowStart = Date.now();
     this._windowCount = 0;
+    this._controlCount = 0;
 
     socket.setNoDelay(true);
     socket.on('data', (chunk) => this._onData(chunk));
@@ -152,15 +154,17 @@ class WSConnection extends EventEmitter {
     return { opcode, payload, totalLength: offset + len };
   }
 
-  _overRate() {
+  _overRate(control) {
     const now = Date.now();
-    if (now - this._windowStart >= 1000) { this._windowStart = now; this._windowCount = 0; }
-    this._windowCount++;
-    return this._windowCount > this._opts.maxMessagesPerSec;
+    if (now - this._windowStart >= 1000) { this._windowStart = now; this._windowCount = 0; this._controlCount = 0; }
+    if (control) return ++this._controlCount > this._opts.maxControlPerSec;
+    return ++this._windowCount > this._opts.maxMessagesPerSec;
   }
 
   _handleFrame(frame) {
     this.lastSeen = Date.now();
+    // Every ping gets an answer, so without a limit someone who never reads them could fill the server's memory.
+    if (frame.opcode >= 0x8 && this._overRate(true)) { this._shutdown(1008, 'too many messages'); return; }
     switch (frame.opcode) {
       case 0x1: // text
         if (this._overRate()) { this._shutdown(1008, 'too many messages'); return; }
