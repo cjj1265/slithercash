@@ -27,14 +27,14 @@ const enabled = () => !!URL_OK;
 const plain = (s) => String(s || '').replace(/([\\*_~`|>])/g, '\\$1').slice(0, 40);
 
 /**
- * data: { profit, pct, invested, position, name, sym } in the units to show (see winCard.js).
+ * data: { profit, pct, invested, position, name } in SOL (see winCard.js).
  * Rejects if Discord does not accept the post.
  */
 async function postWin(data) {
   if (!URL_OK) throw new Error('wins webhook is not configured');
   const png = renderWinCard(data);
   const sign = data.profit >= 0 ? '+' : '-';
-  const sym = data.sym === 'sol' ? '◎' : '$';
+  const sym = '◎';
   const amount = Math.abs(data.profit) >= 1 ? Math.abs(data.profit).toFixed(2) : Math.abs(data.profit).toFixed(3);
   const content = '**@' + plain(data.name || 'Player') + '** cashed out **' + sign + sym + amount + '** (' + (data.pct >= 0 ? '+' : '-') + Math.abs(data.pct).toFixed(2) + '%) · ' + (data.profit > 0 ? 'verified win' : 'verified cash-out');
   const form = new FormData();

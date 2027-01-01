@@ -735,14 +735,11 @@ function assertCanBuyIn(credits) {
 }
 
 /**
- * Credits are an internal unit (1 SOL = CREDITS_PER_SOL). On devnet they are shown as play-money
- * dollars; on mainnet they are real SOL, so they are shown as SOL and never as a dollar figure the
- * server cannot know.
+ * Credits are an internal unit (1 SOL = CREDITS_PER_SOL). Players only ever see SOL, never a dollar
+ * figure the server cannot know.
  */
 function formatCredits(credits) {
-  return network === 'mainnet-beta'
-    ? '◎' + (credits / CREDITS_PER_SOL).toFixed(3)
-    : '$' + credits;
+  return '◎' + (credits / CREDITS_PER_SOL).toFixed(3);
 }
 
 function setInPlayProvider(fn) { inPlayProvider = fn; }

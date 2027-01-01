@@ -383,7 +383,6 @@
   .sol-row{ display:flex; justify-content:space-between; align-items:baseline; padding:2px 0; }
   .sol-key{ font-size:10.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--dim); font-weight:600; }
   .sol-val{ font-family:var(--font); font-variant-numeric:tabular-nums; font-weight:800; font-size:13.5px; color:var(--white-muted); }
-  .sol-val.usd{ color:var(--gold-bright); }
   .sol-addr{ margin-top:4px; font-family:var(--mono); font-size:10px; color:var(--dim); text-align:right; }
   .sol-actions{ display:flex; gap:8px; margin-top:10px; }
   .sol-actions button{
@@ -542,6 +541,7 @@
   .help-btn:hover{ color:var(--gold-bright); border-color:var(--gold-bright); transform:translateY(-2px); }
   .help-btn svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   .help-box{ max-width:680px; flex:none; width:calc(var(--fw) - 32px); text-align:left; padding:24px 28px 18px; }
+  .help-clip{ display:block; width:100%; height:auto; aspect-ratio:8/3; margin-top:12px; border-radius:13px; background:#080a0f; border:1px solid var(--hairline); }
   .help-grid{ columns:270px 2; column-gap:30px; }
   .help-grid section{ break-inside:avoid; padding-top:14px; }
   .sol-modal .sol-box, #deathScreen:not(.hidden) .result-wrap, #cashoutScreen:not(.hidden) .result-wrap{ animation:popIn .4s cubic-bezier(.2,.9,.3,1.25) both; }
@@ -663,7 +663,10 @@
 
   /* ---------- Home screen layout: player count top left, wallet controls top right, logo over the card ---------- */
   #startScreen{ flex-direction:column; }
-  #startScreen .panel{ box-shadow:none; max-height:calc(var(--fh) - 170px); }
+  #startScreen .panel{ box-shadow:none; max-height:calc(var(--fh) - 210px); }
+  .play-safe{ display:flex; align-items:center; justify-content:center; gap:9px; margin-top:14px; padding:0 20px; max-width:440px; font-size:11.5px; line-height:1.4; color:var(--gray); z-index:2; }
+  .play-safe b{ flex-shrink:0; padding:2px 6px; border-radius:6px; font-size:11px; color:var(--gold-bright); border:1px solid rgba(240,194,74,0.5); }
+  .play-safe a{ color:var(--white-muted); text-decoration:underline; white-space:nowrap; }
   #startScreen .menu-logo{ position:static; margin:0 0 26px; font-size:56px; line-height:1; white-space:nowrap; }
   #startScreen{ background-color:#080a0f; background-size:84px 145.2px; background-position:center; } /* the game floor; the tile is set by the script */
   #startScreen .brand-row{ top:14px; height:40px; z-index:4; }
@@ -715,11 +718,10 @@
   .top-list b{ margin-left:auto; color:var(--gold-bright); font-variant-numeric:tabular-nums; }
   .top-list li.open{ color:var(--dim); font-weight:500; }
 
-  :root{ --sol-logo:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20208%201932%201515%27%3E%3ClinearGradient%20id%3D%27g%27%20gradientUnits%3D%27userSpaceOnUse%27%20x1%3D%27360%27%20y1%3D%271900%27%20x2%3D%271570%27%20y2%3D%2730%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23dc1fff%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%2300ffa3%27%2F%3E%3C%2FlinearGradient%3E%3Cpath%20fill%3D%27url(%23g)%27%20d%3D%27M313%20228Q332%20209%20360%20209H1900C1930%20209%201944%20243%201923%20263L1619%20567Q1600%20586%201573%20586H31C3%20586-12%20552%209%20532ZM9%20828C-12%20808%203%20774%2031%20774H1573Q1600%20774%201619%20793L1923%201097C1944%201117%201930%201151%201901%201151H358Q332%201151%20313%201132ZM313%201365Q332%201346%20358%201346H1900C1930%201346%201944%201380%201923%201400L1619%201704Q1600%201723%201573%201723H31C3%201723-12%201689%209%201669Z%27%2F%3E%3C%2Fsvg%3E"); }
-  .solm{ display:inline-block; width:.9em; height:.71em; margin-right:.2em; background:var(--sol-logo) center/100% 100% no-repeat; }
+  :root{ --sol-logo:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%20208%201932%201515%27%3E%3Cpath%20d%3D%27M313%20228Q332%20209%20360%20209H1900C1930%20209%201944%20243%201923%20263L1619%20567Q1600%20586%201573%20586H31C3%20586-12%20552%209%20532Z%27%2F%3E%3Cpath%20d%3D%27M9%20828C-12%20808%203%20774%2031%20774H1573Q1600%20774%201619%20793L1923%201097C1944%201117%201930%201151%201901%201151H358Q332%201151%20313%201132Z%27%2F%3E%3Cpath%20d%3D%27M313%201365Q332%201346%20358%201346H1900C1930%201346%201944%201380%201923%201400L1619%201704Q1600%201723%201573%201723H31C3%201723-12%201689%209%201669Z%27%2F%3E%3C%2Fsvg%3E"); }
+  .solm{ display:inline-block; width:.9em; height:.71em; margin-right:.2em; background:currentColor; -webkit-mask:var(--sol-logo) center/100% 100% no-repeat; mask:var(--sol-logo) center/100% 100% no-repeat; } /* takes the colour of the text beside it */
   .co-icon .solm, .buyin-sym .solm{ margin:0; }
-  .coin-badge.sol{ background:#000 var(--sol-logo) center/18px 14px no-repeat; }
-  .coin-badge.sol svg{ display:none; }
+  .coin-badge .solm{ margin:0; font-size:20px; color:#241a08; }
 </style>
 </head>
 <body>
@@ -732,10 +734,10 @@
 <div id="hud" class="hud-hidden">
   <div class="hud-card">
     <div class="coin-badge">
-      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#241a08" opacity="0.14"/><path d="M12 6v12M15.2 8.6c0-1.1-1.2-2-2.9-2-1.9 0-3.1.9-3.1 2.1 0 1.5 1.4 1.9 3.1 2.3 2 .5 3.1 1 3.1 2.4 0 1.3-1.3 2.2-3.1 2.2-1.8 0-3-0.9-3.1-2.1" stroke="#241a08" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <i class="solm" role="img" aria-label="SOL"></i>
     </div>
     <div id="cashValueWrap">
-      <div id="cashCounter"><span class="sym" id="cashSym">$</span><span id="cashValue">0.00</span></div>
+      <div id="cashCounter"><span id="cashValue">0.00</span></div>
       <div id="rankLine">RANK <b id="rankValue">-</b> / <b id="aliveValue">-</b></div>
     </div>
   </div>
@@ -749,8 +751,8 @@
 <div class="demo-badge" id="demoBadge" hidden>DEMO &middot; play money</div>
 <div id="cashOutWrap" class="hud-hidden">
   <button id="cashOutBtn" data-nosound>
-    <span class="co-icon">$</span>
-    <span class="co-text"><span id="cashOutLabel">Hold to Cash Out</span> <span id="cashOutAmount">$0.00</span></span>
+    <span class="co-icon"><i class="solm"></i></span>
+    <span class="co-text"><span id="cashOutLabel">Hold to Cash Out</span> <span id="cashOutAmount">0.000</span></span>
   </button>
   <button type="button" class="sound-btn hud-sound" aria-label="Sound on" data-nosound><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M3 9v6h4l5 4V5L7 9H3z"/><path class="waves" d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cross" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </div>
@@ -773,9 +775,9 @@
   </div>
     <div class="demo-panel" id="demoPanel" hidden>
     <div class="demo-title">DEMO MODE <span>play money</span></div>
-    <label>Add funds</label>
-    <div class="demo-row"><input id="demoFunds" type="number" min="1" step="1" value="1000"><button type="button" id="demoAddBtn">Add</button></div>
-    <div class="demo-quick"><button type="button" data-add="100">+100</button><button type="button" data-add="1000">+1K</button><button type="button" data-add="10000">+10K</button><button type="button" data-add="1000000">+1M</button></div>
+    <label>Add play SOL</label>
+    <div class="demo-row"><input id="demoFunds" type="number" min="0.01" step="any" value="10" aria-label="SOL to add"><button type="button" id="demoAddBtn">Add</button></div>
+    <div class="demo-quick"><button type="button" data-add="1">+1</button><button type="button" data-add="10">+10</button><button type="button" data-add="100">+100</button><button type="button" data-add="1000">+1K</button></div>
     <label>Bots</label>
     <input id="demoBots" type="number" min="0" max="80" step="1" value="40">
     <label>Bot size</label>
@@ -803,10 +805,10 @@
   <div class="top-right">
     <div class="bal-pill" title="Your balance">
       <span class="wallet-label" id="walletLabel">Your Earnings</span>
-      <span id="walletAmount">$0.00</span>
+      <span id="walletAmount"><i class="solm"></i>0.000</span>
     </div>
     <button type="button" class="pnl-btn trophy-btn" id="topBtn" aria-label="Top earners" title="Top earners"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5c0 3 1.5 4 3 4M16 6h3c0 3-1.5 4-3 4M12 13v4M8 20h8M10 17h4"/></svg></button>
-    <button type="button" class="pnl-btn" id="pnlBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8"/></svg><span>PnL History</span></button>
+    <button type="button" class="pnl-btn sol-hidden" id="pnlBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8"/></svg><span>PnL History</span></button>
     <button type="button" class="pnl-btn" id="refBtn" title="Referral codes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.5-5.5 6-5.5s6 2.2 6 5.5M18 8v6M15 11h6"/></svg><span>Referral</span></button>
     <button type="button" class="sol-connect-btn" id="solConnectBtn" aria-haspopup="listbox" aria-expanded="false">Select Wallet</button>
     <div class="acct sol-hidden" id="acct">
@@ -814,7 +816,6 @@
       <div class="sol-panel sol-hidden" id="solPanel">
         <div class="wallet-sub sol-hidden" id="walletSub"></div>
         <div class="sol-row"><span class="sol-key">SOL balance</span><span class="sol-val" id="solBalance">0.0000 SOL</span></div>
-        <div class="sol-row"><span class="sol-key">USD equivalent</span><span class="sol-val usd" id="solUsd">$0.00</span></div>
         <div class="sol-addr" id="solWalletAddr"></div>
         <div class="sol-actions">
           <button type="button" id="solDepositBtn">Deposit</button>
@@ -839,14 +840,14 @@
       <label for="buyinInput" class="buyin-label">Buy-in</label>
       <div class="buyin-row">
         <div class="buyin-field">
-          <span class="buyin-sym">$</span>
-          <input id="buyinInput" type="number" min="1" max="500" step="0.5" value="5" inputmode="decimal">
+          <span class="buyin-sym"><i class="solm" role="img" aria-label="SOL"></i></span>
+          <input id="buyinInput" type="number" min="0.01" max="5" step="0.01" value="0.05" inputmode="decimal">
         </div>
         <div class="buyin-chips">
-          <button type="button" data-buyin="1">$1</button>
-          <button type="button" data-buyin="5">$5</button>
-          <button type="button" data-buyin="10">$10</button>
-          <button type="button" data-buyin="25">$25</button>
+          <button type="button" data-buyin="1">.01</button>
+          <button type="button" data-buyin="5">.05</button>
+          <button type="button" data-buyin="10">.1</button>
+          <button type="button" data-buyin="25">.25</button>
         </div>
       </div>
       <div class="sol-note sol-hidden" id="rakeNote" style="text-align:left;"></div>
@@ -855,6 +856,8 @@
     <button class="btn btn-gold" id="playBtn">Buy In &amp; Play</button>
     <div class="hint">Move mouse / drag to steer &middot; hold click, space, or BOOST to speed up &middot; hold Cash Out (or C) to cash out &middot; new snakes are safe for the first few seconds</div>
   </div>
+
+  <div class="play-safe"><b>18+</b><span>You can lose your whole buy-in. Only play with SOL you're fine losing. <a href="https://gamblingtherapy.org/" target="_blank" rel="noopener noreferrer">Need help?</a></span></div>
 
   <div class="corner-left">
   <button type="button" class="choose-snake-btn" id="chooseSnakeBtn">
@@ -904,7 +907,7 @@
     <button type="button" class="sol-x" data-pnl-close aria-label="Close">&times;</button>
     <div class="sol-title">PnL History</div>
     <div class="pnl-stats">
-      <div><small>Net PnL</small><b id="pnlNet">$0.00</b></div>
+      <div><small>Net PnL</small><b id="pnlNet"><i class="solm"></i>0.000</b></div>
       <div><small>Wins</small><b id="pnlWins">0</b></div>
       <div><small>Losses</small><b id="pnlLosses">0</b></div>
     </div>
@@ -932,12 +935,13 @@
   <div class="sol-box help-box">
     <button type="button" class="sol-x" data-help-close aria-label="Close">&times;</button>
     <div class="sol-title">How to play</div>
+    <video class="help-clip" id="helpClip" src="/how-to-play.mp4" muted loop playsinline preload="none" width="960" height="360" aria-label="A short game: eating dots, another snake crashing, then cashing out"></video>
     <div class="help-grid">
       <section><h4>The idea</h4>
       <p>You pay to get in, and your snake starts at a size to match. Eat dots to grow. Bigger means you're worth more. Cash out and you keep it. Die and it's gone.</p></section>
 
       <section><h4>Moving</h4>
-      <p>Steer with the mouse or your finger. Hold click, space or BOOST to go faster. Boosting burns length and drops it behind you, so it costs real money.</p></section>
+      <p>Steer with the mouse or your finger. Hold click, space or BOOST to go faster. Boosting burns length and drops it behind you, so it costs you SOL.</p></section>
 
       <section><h4>Where the dots come from</h4>
       <p>No free money here. Dots come from other players: when a snake dies, everything it was worth spills out.</p></section>
@@ -949,9 +953,9 @@
       <p>Hold Cash Out (or C) for <span id="helpHold">5</span> seconds. You can't steer or boost while you hold, and everyone sees your ring fill, so pick a clear stretch. Not allowed in your first <span id="helpMin">10</span> seconds.</p></section>
 
       <section><h4>The money</h4>
-      <p>With a wallet you play with real SOL. The house takes a fee from profit only (the rate shows under the buy-in box). Disconnect mid-game and you lose your buy-in. Without a wallet it's practice money, worth nothing.</p></section>
+      <p>With a wallet you play with real SOL. The house takes a fee from profit only (the rate shows under the buy-in box). Disconnect mid-game and you lose your buy-in. Without a wallet it's practice SOL, worth nothing.</p></section>
     </div>
-    <p class="help-last">Only buy in with money you're fine losing. <button type="button" class="terms-link" id="termsBtn">Terms and conditions</button></p>
+    <p class="help-last">18+ only. Only buy in with SOL you're fine losing. <button type="button" class="terms-link" id="termsBtn">Terms and conditions</button></p>
   </div>
 </div>
 
@@ -1023,7 +1027,7 @@
   <div class="sol-box">
     <button type="button" class="sol-x" data-sol-close aria-label="Close">&times;</button>
     <div class="sol-title">Deposit SOL</div>
-    <div class="sol-sub"><span id="depositNet">Devnet only &middot; </span>minimum <span id="depositMin">0.01</span> SOL<span id="depositRateWrap"> &middot; 1 SOL = $<span id="depositRate">100</span></span></div>
+    <div class="sol-sub"><span id="depositNet">Devnet only &middot; </span>minimum <span id="depositMin">0.01</span> SOL</div>
     <img id="depositQr" alt="Deposit address QR code" width="200" height="200">
     <div class="sol-addrbox" id="depositAddr">Loading&hellip;</div>
     <button type="button" class="btn btn-gold" id="depositCopyBtn" style="margin-top:12px;">Copy address</button>
@@ -1345,9 +1349,8 @@ function dist2(x1,y1,x2,y2){ const dx=x1-x2, dy=y1-y2; return dx*dx+dy*dy; }
 function normAngle(a){ while(a>Math.PI)a-=Math.PI*2; while(a<-Math.PI)a+=Math.PI*2; return a; }
 function easeOutCubic(t){ return 1 - Math.pow(1-t, 3); }
 function toDollars(length){ return length / CFG.LEN_PER_DOLLAR; }
-/* Game values are "credits". Practice play, and everything on devnet, shows them as play-money dollars.
-   With a wallet connected on MAINNET they are real SOL, so they are shown as SOL (1 SOL = SOL.rate credits)
-   and never as a dollar figure the page cannot know. */
+/* Game values are "credits" (1 SOL = SOL.rate credits). Everything on the page is shown in SOL. Practice and demo
+   play is play money, and the page says so next to it. */
 function realMoney(){ return solIsMain() && !SOL.demo && !PUBLIC_DEMO; }
 /* Puts an amount on the page, with the Solana logo wherever the text has the SOL sign. */
 function showMoney(el, text){
@@ -1360,10 +1363,9 @@ function showMoney(el, text){
   });
 }
 /* The same amount for a pop-up box, which cannot show a picture. */
-const inWords = (text)=> text.includes('◎') ? text.replace('◎', '') + ' SOL' : text;
-function cashSym(){ return realMoney() ? '◎' : '$'; }
-function cashNum(credits){ return realMoney() ? (credits / SOL.rate).toFixed(3) : credits.toFixed(2); }
-function fmtCash(credits){ return cashSym() + cashNum(credits); }
+const inWords = (text)=> String(text).replace(/◎([\d.,]+)/g, '$1 SOL');
+function cashNum(credits){ return (credits / SOL.rate).toFixed(3); }
+function fmtCash(credits){ return '◎' + cashNum(credits); }
 function fmtMoney(length){ return fmtCash(toDollars(length)); }
 function startLenForBuyin(buyin){
   const b = clamp(buyin, CFG.MIN_BUYIN, CFG.MAX_BUYIN);
@@ -1400,7 +1402,6 @@ const hud = document.getElementById('hud');
 const leaderboardEl = document.getElementById('leaderboard');
 const lbList = document.getElementById('lbList');
 const cashValue = document.getElementById('cashValue');
-const cashSymEl = document.getElementById('cashSym');
 const rankValue = document.getElementById('rankValue');
 const aliveValue = document.getElementById('aliveValue');
 const boostBtn = document.getElementById('boostBtn');
@@ -2337,8 +2338,6 @@ function drawMinimap(){
 let hudAccum = 0;
 function updateHUDAndLeaderboard(dt){
   hudAccum += dt;
-  cashSymEl.textContent = realMoney() ? '' : '$'; // on the real site the coin beside it is the SOL logo
-  document.querySelector('.coin-badge').classList.toggle('sol', realMoney());
   cashValue.textContent = cashNum(toDollars(player.length));
   if(!cashOutBtn.classList.contains('armed')){ showMoney(cashOutAmount, fmtMoney(player.length)); }
 
@@ -3006,36 +3005,33 @@ function finalizeNetDeathScreen(){
 }
 
 /* ============================== CASH-OUT AND DEATH CARD ============================== */
-/* Drawn in the browser from numbers the page already has (nothing is sent to the server). Amounts are in SOL
-   on mainnet and play money otherwise. */
+/* Drawn in the browser from numbers the page already has (nothing is sent to the server). Amounts are in SOL, and
+   a play-money game says "demo" on the card so it cannot pass for a real win. */
 // Amount as separate pieces (sign, symbol, number) so the symbol can be drawn with room around it.
-// sym: 'sol' (the Solana logo), '$' or null (no symbol).
+// sym: 'sol' (the Solana logo) or null (no symbol).
 function cardParts(credits, signed){
-  const real = realMoney();
-  const v = Math.abs(real ? credits / SOL.rate : credits);
+  const v = Math.abs(credits / SOL.rate);
   let t;
   if(v >= 1e6) t = (v / 1e6).toFixed(2) + 'M';
   else if(v >= 1e3) t = (v / 1e3).toFixed(2) + 'K';
   else if(v >= 100) t = v.toFixed(1);
   else if(v >= 1) t = v.toFixed(2);
   else t = v.toFixed(3);
-  return { sign: signed ? (credits < 0 ? '-' : '+') : '', sym: real ? 'sol' : '$', num: t };
+  return { sign: signed ? (credits < 0 ? '-' : '+') : '', sym: 'sol', num: t };
 }
 
-/* The Solana logo, `w` wide and centred on (cx, cy). */
+/* The Solana logo in the current fill colour, `w` wide and centred on (cx, cy). */
 const SOL_PATHS = ["M313 228Q332 209 360 209H1900C1930 209 1944 243 1923 263L1619 567Q1600 586 1573 586H31C3 586-12 552 9 532Z","M9 828C-12 808 3 774 31 774H1573Q1600 774 1619 793L1923 1097C1944 1117 1930 1151 1901 1151H358Q332 1151 313 1132Z","M313 1365Q332 1346 358 1346H1900C1930 1346 1944 1380 1923 1400L1619 1704Q1600 1723 1573 1723H31C3 1723-12 1689 9 1669Z"];
 function drawSolMark(c, cx, cy, w){
   c.save();
   c.translate(cx - w / 2, cy); c.scale(w / 1932, w / 1932); c.translate(0, -966);
-  const g = c.createLinearGradient(360, 1900, 1570, 30); g.addColorStop(0, '#dc1fff'); g.addColorStop(1, '#00ffa3');
-  c.fillStyle = g;
   for(const d of SOL_PATHS) c.fill(new Path2D(d));
   c.restore();
 }
 function measureAmount(c, p, size){
   const gap = size * 0.16;
   const wSign = p.sign ? c.measureText(p.sign).width + gap : 0;
-  const wSym = p.sym === 'sol' ? size * 0.6 : (p.sym === '$' ? c.measureText('$').width : 0);
+  const wSym = p.sym ? size * 0.6 : 0;
   return wSign + wSym + (p.sym ? gap : 0) + c.measureText(p.num).width;
 }
 function drawAmount(c, p, x, baseY, font, size, color, align){
@@ -3043,12 +3039,10 @@ function drawAmount(c, p, x, baseY, font, size, color, align){
   c.font = font; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = color;
   const gap = size * 0.16, d = size * 0.6;
   const wSign = p.sign ? c.measureText(p.sign).width + gap : 0;
-  const wSym = p.sym === 'sol' ? d : (p.sym === '$' ? c.measureText('$').width : 0);
+  const wSym = p.sym ? d : 0;
   let cx = align === 'center' ? x - measureAmount(c, p, size) / 2 : x;
   if(p.sign){ c.fillText(p.sign, cx, baseY); cx += wSign; }
-  if(p.sym === 'sol'){
-    drawSolMark(c, cx + d / 2, baseY - size * 0.35, d);
-  } else if(p.sym === '$') c.fillText('$', cx, baseY);
+  if(p.sym) drawSolMark(c, cx + d / 2, baseY - size * 0.35, d);
   cx += wSym + (p.sym ? gap : 0);
   c.fillText(p.num, cx, baseY);
   c.restore();
@@ -3118,14 +3112,8 @@ const FACE_LAYERS = {
     c.font = 'italic 900 ' + hs + 'px ' + EXO;
     const groupW = coinD + coinGap + measureAmount(c, headNum, hs), gx = MID - groupW / 2, midY = barY + barH / 2;
     c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 7;
-    if(head.sym === 'sol'){
-      c.fillStyle = '#000'; c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2, 0, Math.PI * 2); c.fill();
-      drawSolMark(c, gx + coinD / 2, midY, 46);
-      c.fillStyle = ink;
-    } else {
-      c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2 - 3.5, 0, Math.PI * 2); c.stroke();
-      c.font = '800 46px ' + SG; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', gx + coinD / 2, midY + 2);
-    }
+    c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2 - 3.5, 0, Math.PI * 2); c.stroke();
+    drawSolMark(c, gx + coinD / 2, midY, 38);
     drawAmount(c, headNum, gx + coinD + coinGap, midY + hs * 0.35, 'italic 900 ' + hs + 'px ' + EXO, hs, ink, 'left');
     c.restore();
   },
@@ -3148,11 +3136,12 @@ const FACE_LAYERS = {
   },
 
   name(c, d){
-    if(!d.sub) return;
+    const line = [d.sub, realMoney() ? '' : 'demo'].filter(Boolean).join('  ·  ');
+    if(!line) return;
     c.save();
     c.font = 'italic 800 32px ' + EXO; c.fillStyle = '#c4c4c4'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 6;
-    c.fillText(d.sub, FACE_W / 2, 606);
+    c.fillText(line, FACE_W / 2, 606);
     c.restore();
   },
 };
@@ -3305,11 +3294,11 @@ async function startGame(){
   }
   const name = nameInput.value.trim() || randName();
   lastPlayerName = name;
-  // The field is in SOL on mainnet and in play-money dollars otherwise; the server always works in credits.
-  let buyin = parseFloat(buyinInput.value) * (buyinInSol ? SOL.rate : 1);
+  // The box is in SOL; the server works in credits.
+  let buyin = buyinTyped ? parseFloat(buyinInput.value) * SOL.rate : buyinCredits;
   if(isNaN(buyin) || buyin <= 0) buyin = CFG.DEFAULT_BUYIN;
   buyin = clamp(buyin, CFG.MIN_BUYIN, CFG.MAX_BUYIN);
-  buyinInput.value = buyinInSol ? +(buyin / SOL.rate).toFixed(4) : buyin;
+  setBuyin(buyin);
 
   if(SOL.connected && SOL.limits && buyin > SOL.limits.maxBuyin + 1e-9){
     alert('The maximum buy-in right now is ' + inWords(fmtCash(SOL.limits.maxBuyin)) + '.');
@@ -3333,7 +3322,7 @@ async function startGame(){
     if(SOL.demo){ wallet += buyin; saveWallet(); renderWalletUI(); } // the game never started: give the buy-in back
     playBtn.disabled = false;
     playBtn.textContent = 'Buy In & Play';
-    if(err.fromServer){ alert(err.message); netDisconnect(); solRefreshBalance(); return; }
+    if(err.fromServer){ alert(inWords(err.message)); netDisconnect(); solRefreshBalance(); return; }
     alert('Could not connect to the game server.\n\nMake sure the server is running (node index.js) and you opened this page from that server (e.g. http://localhost:8787), not by double-clicking the file.\n\nDetails: ' + err.message);
     netDisconnect();
     return;
@@ -3582,38 +3571,28 @@ function solSetNote(text, isErr){
 }
 function solIsMain(){ return SOL.network === 'mainnet-beta'; }
 
-/** The buy-in box is in SOL while real money is in play and in play-money dollars otherwise. */
-let buyinInSol = false;
+/** The buy-in box is in SOL. Until the player types an amount it follows buyinCredits, so a change in the SOL rate cannot change the bet. */
+let buyinCredits = CFG.DEFAULT_BUYIN, buyinTyped = false;
+function setBuyin(credits){ buyinCredits = credits; buyinTyped = false; buyinInput.value = +(credits / SOL.rate).toFixed(4); }
+buyinInput.addEventListener('input', ()=>{ buyinTyped = true; });
 function syncBuyinField(){
-  const sym = document.querySelector('.buyin-sym');
-  const want = realMoney();
-  if(want !== buyinInSol){ // the mode just changed: carry the amount across
-    const credits = (parseFloat(buyinInput.value) || CFG.DEFAULT_BUYIN) * (buyinInSol ? SOL.rate : 1);
-    buyinInSol = want;
-    buyinInput.value = want ? +(credits / SOL.rate).toFixed(4) : credits;
-  }
+  if(!buyinTyped) setBuyin(buyinCredits);
   const maxCredits = (SOL.connected && SOL.limits) ? SOL.limits.maxBuyin : CFG.MAX_BUYIN;
-  showMoney(sym, want ? '◎' : '$');
-  buyinInput.min = want ? CFG.MIN_BUYIN / SOL.rate : CFG.MIN_BUYIN;
-  buyinInput.max = want ? maxCredits / SOL.rate : maxCredits;
-  buyinInput.step = want ? 0.01 : 0.5;
-  // The quick-pick buttons follow the box's unit, and any over the current maximum are hidden.
-  document.querySelectorAll('.buyin-chips button').forEach(b => {
+  buyinInput.min = CFG.MIN_BUYIN / SOL.rate;
+  buyinInput.max = maxCredits / SOL.rate;
+  buyinInput.step = 0.01;
+  document.querySelectorAll('.buyin-chips button').forEach(b => { // any over the current maximum are hidden
     const credits = Number(b.dataset.buyin);
-    b.textContent = want ? String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, '') : '$' + credits; // no logo: the box beside them has it
+    b.textContent = String(+(credits / SOL.rate).toFixed(4)).replace(/^0/, ''); // no logo: the box beside them has it
     b.hidden = credits > maxCredits;
   });
 }
-document.querySelectorAll('.buyin-chips button').forEach(b => b.addEventListener('click', () => {
-  const credits = Number(b.dataset.buyin);
-  buyinInput.value = buyinInSol ? +(credits / SOL.rate).toFixed(4) : credits;
-}));
+document.querySelectorAll('.buyin-chips button').forEach(b => b.addEventListener('click', () => setBuyin(Number(b.dataset.buyin))));
 function solIdleNote(){ return ''; } // nothing to say until something happens
 /** Words that differ between play-money devnet and real mainnet. */
 function solApplyNetwork(network){
   if(network) SOL.network = network;
   document.getElementById('depositNet').textContent = solIsMain() ? '' : 'Devnet only · ';
-  document.getElementById('depositRateWrap').classList.toggle('sol-hidden', solIsMain()); // "1 SOL = $100" is a play-money rule, not a price
   document.getElementById('depositHint').textContent = solIsMain()
     ? 'Send SOL to this address from any wallet. Your balance updates within about a minute.'
     : 'Send devnet SOL to this address from any wallet (switch your wallet to Devnet in its developer settings). Your balance updates within about a minute.';
@@ -3660,6 +3639,8 @@ function syncUsername(){
 function solUpdateUI(){
   const on = SOL.connected;
   solConnectBtn.classList.toggle('sol-hidden', on);
+  document.getElementById('pnlBtn').classList.toggle('sol-hidden', !on); // the history belongs to a wallet
+  if(!on) document.getElementById('pnlModal').classList.add('hidden');
   syncUsername();
   if(on){
     solNote.textContent = SOL.paused ? 'Buy-ins and withdrawals are paused for a moment. Your balance is safe.' : '';
@@ -3667,7 +3648,6 @@ function solUpdateUI(){
   }
   solNote.classList.toggle('sol-hidden', !solNote.textContent);
   syncBuyinField();
-  showMoney(document.querySelector('.co-icon'), cashSym());
   const rakeNote = document.getElementById('rakeNote');
   const rake = on && SOL.limits ? SOL.limits.rakePercent : 0;
   rakeNote.classList.toggle('sol-hidden', !(rake > 0));
@@ -3681,9 +3661,6 @@ function solUpdateUI(){
   document.getElementById('walletSub').classList.toggle('sol-hidden', !on && !SOL.demo);
   if(on){
     document.getElementById('solBalance').textContent = SOL.sol.toFixed(4) + ' SOL';
-    // On devnet this row shows the play-money dollars. On mainnet it is hidden: the SOL line above is the truth.
-    document.getElementById('solUsd').textContent = '$' + SOL.credits.toFixed(2);
-    document.getElementById('solUsd').closest('.sol-row').classList.toggle('sol-hidden', solIsMain());
     document.getElementById('solWalletAddr').textContent = solShort(SOL.publicKey);
     document.getElementById('withdrawAvail').textContent = SOL.sol.toFixed(4) + ' SOL';
   }
@@ -3694,7 +3671,7 @@ function solApplyBalance(b){
   if(typeof b.paused === 'boolean') SOL.paused = b.paused;
   const gained = SOL.known ? b.sol - SOL.sol : 0;
   SOL.sol = b.sol; SOL.credits = b.credits; SOL.known = true;
-  if(gained > 1e-9) solToast('Balance up +' + gained.toFixed(4) + ' SOL' + (solIsMain() ? '' : ' ($' + (gained * SOL.rate).toFixed(2) + ')'));
+  if(gained > 1e-9) solToast('Balance up +' + gained.toFixed(4) + ' SOL');
   solUpdateUI();
 }
 
@@ -3807,7 +3784,6 @@ async function solOpenDeposit(){
     addrEl.textContent = d.address;
     qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=0&data=' + encodeURIComponent(d.address);
     document.getElementById('depositMin').textContent = d.minDepositSol;
-    document.getElementById('depositRate').textContent = d.rate;
     SOL.rate = d.rate || SOL.rate;
     SOL.limits = d.limits || SOL.limits;
     solApplyBalance({ sol: d.solBalance, credits: d.balance });
@@ -3912,12 +3888,15 @@ function solInit(){
   });
 
   // the how-to-play window; the numbers in it come from the server's settings when it has told us
-  const helpModal = document.getElementById('helpModal');
+  const helpModal = document.getElementById('helpModal'), helpClip = document.getElementById('helpClip');
+  new MutationObserver(()=>{ if(helpModal.classList.contains('hidden')) helpClip.pause(); }).observe(helpModal, { attributes:true, attributeFilter:['class'] });
   document.getElementById('helpBtn').addEventListener('click', ()=>{
     document.getElementById('helpHold').textContent = Math.round(CASH_HOLD_MS / 1000);
     document.getElementById('helpMin').textContent = Math.round(MIN_PLAY_MS / 1000);
     helpModal.classList.remove('hidden');
     fitHelp();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) helpClip.controls = true;
+    else { helpClip.currentTime = 0; helpClip.play().catch(()=>{}); }
   });
   const termsModal = document.getElementById('termsModal');
   function fitHelp(){ // shrink the whole window to the screen rather than give it a scroll bar
@@ -3952,9 +3931,9 @@ function solInit(){
 const demoPanel = document.getElementById('demoPanel'), demoBadge = document.getElementById('demoBadge');
 const demoMsg = document.getElementById('demoMsg'), demoBadgeToggle = document.getElementById('demoBadgeToggle');
 function demoSay(t){ demoMsg.textContent = t; clearTimeout(demoSay.t); demoSay.t = setTimeout(()=>{ demoMsg.textContent = ''; }, 3500); }
-function demoAdd(n){
-  n = Math.floor(n); if(!(n > 0)){ demoSay('Enter an amount above 0.'); return; }
-  wallet = Math.min(1e12, wallet + n); saveWallet(); renderWalletUI(); demoSay('Added ' + fmtCash(n) + '.');
+function demoAdd(sol){
+  const n = sol * SOL.rate; if(!(n > 0)){ demoSay('Enter an amount above 0.'); return; }
+  wallet = Math.min(1e12, wallet + n); saveWallet(); renderWalletUI(); demoSay('Added ' + inWords(fmtCash(n)) + '.');
 }
 /* Screen shape. The whole page is drawn inside a centred box of the chosen shape (black around it), so a recording of that
    box is already the right size for TikTok (9:16), a square post or YouTube (16:9), and the menu, game and cash-out card all fit it. */
@@ -4094,7 +4073,7 @@ solInit();
       const row = document.createElement('li'), rank = document.createElement('i'), name = document.createElement('span'), won = document.createElement('b');
       rank.textContent = i + 1;
       name.textContent = top[i] ? top[i].name : 'Open spot';
-      showMoney(won, !top[i] ? '' : solIsMain() ? '◎' + (top[i].earned / SOL.rate).toFixed(3) : fmtCash(top[i].earned)); // real winnings, so SOL even when opened from the demo
+      showMoney(won, top[i] ? fmtCash(top[i].earned) : '');
       if(!top[i]) row.className = 'open';
       row.append(rank, name, won); list.append(row);
     }

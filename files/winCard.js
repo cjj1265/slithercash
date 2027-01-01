@@ -6,11 +6,11 @@
  * one changes, change the other. Fonts come from the @fontsource/exo-2 package so the picture does not depend on
  * anything installed on the machine.
  *
- *   renderWinCard({ profit, pct, invested, position, name, sym })  ->  Buffer (PNG, 1100x640)
+ *   renderWinCard({ profit, pct, invested, position, name })  ->  Buffer (PNG, 1100x640)
  *
- * profit, invested and position are in the units to show (SOL on mainnet, play money otherwise); sym is 'sol' or '$'.
+ * profit, invested and position are in SOL.
  */
-const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+const { createCanvas, GlobalFonts, Path2D } = require('@napi-rs/canvas');
 
 const FONTS = [
   ['@fontsource/exo-2', 'exo-2-latin-800-italic.woff2', 'Exo 2'],
@@ -29,8 +29,21 @@ const GOLD = '#ffc928', RED = '#e6465c';
 const EXO = '"Exo 2", sans-serif', SG = EXO; // one typeface: italic for display, upright for the stats
 const FACE_W = 1100, FACE_H = 640;
 
+/** The Solana logo in the current fill colour, `w` wide and centred on (cx, cy). Same shapes as the page. */
+const SOL_PATHS = [
+  "M313 228Q332 209 360 209H1900C1930 209 1944 243 1923 263L1619 567Q1600 586 1573 586H31C3 586-12 552 9 532Z",
+  "M9 828C-12 808 3 774 31 774H1573Q1600 774 1619 793L1923 1097C1944 1117 1930 1151 1901 1151H358Q332 1151 313 1132Z",
+  "M313 1365Q332 1346 358 1346H1900C1930 1346 1944 1380 1923 1400L1619 1704Q1600 1723 1573 1723H31C3 1723-12 1689 9 1669Z",
+];
+function drawSolMark(c, cx, cy, w) {
+  c.save();
+  c.translate(cx - w / 2, cy); c.scale(w / 1932, w / 1932); c.translate(0, -966);
+  for (const d of SOL_PATHS) c.fill(new Path2D(d));
+  c.restore();
+}
+
 /** An amount as sign, symbol and number, so the symbol can be drawn with room around it. */
-function parts(v, signed, sym) {
+function parts(v, signed) {
   const a = Math.abs(v);
   let t;
   if (a >= 1e6) t = (a / 1e6).toFixed(2) + 'M';
@@ -38,13 +51,13 @@ function parts(v, signed, sym) {
   else if (a >= 100) t = a.toFixed(1);
   else if (a >= 1) t = a.toFixed(2);
   else t = a.toFixed(3);
-  return { sign: signed ? (v < 0 ? '-' : '+') : '', sym, num: t };
+  return { sign: signed ? (v < 0 ? '-' : '+') : '', sym: 'sol', num: t };
 }
 
 function measureAmount(c, p, size) {
   const gap = size * 0.16;
   const wSign = p.sign ? c.measureText(p.sign).width + gap : 0;
-  const wSym = p.sym === 'sol' ? size * 0.6 : (p.sym === '$' ? c.measureText('$').width : 0);
+  const wSym = p.sym ? size * 0.6 : 0;
   return wSign + wSym + (p.sym ? gap : 0) + c.measureText(p.num).width;
 }
 function drawAmount(c, p, x, baseY, font, size, color, align) {
@@ -52,15 +65,10 @@ function drawAmount(c, p, x, baseY, font, size, color, align) {
   c.font = font; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = color;
   const gap = size * 0.16, d = size * 0.6;
   const wSign = p.sign ? c.measureText(p.sign).width + gap : 0;
-  const wSym = p.sym === 'sol' ? d : (p.sym === '$' ? c.measureText('$').width : 0);
+  const wSym = p.sym ? d : 0;
   let cx = align === 'center' ? x - measureAmount(c, p, size) / 2 : x;
   if (p.sign) { c.fillText(p.sign, cx, baseY); cx += wSign; }
-  if (p.sym === 'sol') {
-    const r = d / 2, cy = baseY - size * 0.35, lw = Math.max(2, size * 0.08);
-    c.strokeStyle = color; c.lineWidth = lw;
-    c.beginPath(); c.arc(cx + r, cy, r - lw / 2, 0, Math.PI * 2); c.stroke();
-    c.beginPath(); c.arc(cx + r, cy, r * 0.36, 0, Math.PI * 2); c.fill();
-  } else if (p.sym === '$') c.fillText('$', cx, baseY);
+  if (p.sym) drawSolMark(c, cx + d / 2, baseY - size * 0.35, d);
   cx += wSym + (p.sym ? gap : 0);
   c.fillText(p.num, cx, baseY);
   c.restore();
@@ -112,7 +120,7 @@ const LAYERS = {
     c.shadowColor = win ? 'rgba(255,200,40,0.55)' : 'rgba(230,70,92,0.5)'; c.shadowBlur = 36;
     c.fillStyle = fill; c.beginPath(); c.roundRect(barX, barY, barW, barH, barH / 2); c.fill();
     c.shadowBlur = 0;
-    const head = parts(d.profit, true, d.sym), headNum = { sign: head.sign, sym: null, num: head.num };
+    const head = parts(d.profit, true), headNum = { sign: head.sign, sym: null, num: head.num };
     const coinD = 76, coinGap = 34;
     let hs = 92;
     for (; hs > 24; hs -= 4) { c.font = 'italic 900 ' + hs + 'px ' + EXO; if (coinD + coinGap + measureAmount(c, headNum, hs) <= barW - 120) break; }
@@ -120,12 +128,7 @@ const LAYERS = {
     const groupW = coinD + coinGap + measureAmount(c, headNum, hs), gx = MID - groupW / 2, midY = barY + barH / 2;
     c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 7;
     c.beginPath(); c.arc(gx + coinD / 2, midY, coinD / 2 - 3.5, 0, Math.PI * 2); c.stroke();
-    if (head.sym === 'sol') {
-      c.lineWidth = 6; c.beginPath(); c.arc(gx + coinD / 2, midY, 15, 0, Math.PI * 2); c.stroke();
-      c.beginPath(); c.arc(gx + coinD / 2, midY, 5.5, 0, Math.PI * 2); c.fill();
-    } else {
-      c.font = '700 46px ' + SG; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', gx + coinD / 2, midY + 2);
-    }
+    drawSolMark(c, gx + coinD / 2, midY, 38);
     drawAmount(c, headNum, gx + coinD + coinGap, midY + hs * 0.35, 'italic 900 ' + hs + 'px ' + EXO, hs, ink, 'left');
     c.restore();
   },
